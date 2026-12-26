@@ -25,6 +25,37 @@ public static class WeatherReport
         return $"WIND {speed} M/S FROM {from} DEGREES ({CompassPoint(weather.WindFromDegrees)})";
     }
 
+    /// <summary>
+    /// Adds the wind to one of High Command's messages, above the sign-off, or returns null if this isn't one that
+    /// opens with its letterhead. The markup shows the parts, so this works in every language.
+    /// </summary>
+    public static IReadOnlyList<string>? AddToOrders(IEnumerable<string> message, string windLine)
+    {
+        List<string> lines = message.SelectMany(line => (line ?? "").ReplaceLineEndings("\n").Split('\n')).ToList();
+        if (lines.Count == 0 || !IsBanner(lines[0]) || lines.Contains(windLine))
+        {
+            return null;
+        }
+
+        int place = lines.Count;
+        int signOff = lines.FindLastIndex(IsBanner);
+        if (signOff > 0)
+        {
+            // A line with only a dot separates the sections, and the one above the sign-off stays there.
+            place = lines[signOff - 1].Trim() == "." ? signOff - 1 : signOff;
+        }
+
+        lines.InsertRange(place, new[] { ".", windLine });
+        return lines;
+    }
+
+    // The letterhead and the sign-off are the only lines wholly in bold italic small capitals.
+    private static bool IsBanner(string line)
+    {
+        string start = line.TrimStart();
+        return start.StartsWith("<i><b><smallcaps>", StringComparison.Ordinal);
+    }
+
     public static string CompassPoint(double degrees)
     {
         int point = (int)Math.Round(Bearing.Normalize(degrees) / 45) % CompassPoints.Length;

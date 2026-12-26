@@ -8,6 +8,14 @@ public enum NotebookSpot
     Tab,
 }
 
+/// <summary>What the reader is doing with a pressed cursor.</summary>
+public enum NotebookGesture
+{
+    Undecided,
+    TurnPage,
+    SelectLines,
+}
+
 /// <summary>What the cursor points at. The tab index only counts for a tab.</summary>
 public readonly record struct NotebookHit(NotebookSpot Spot, int TabIndex);
 
@@ -26,13 +34,13 @@ public static class NotebookLayout
 
     public static double TabHeight(int tabCount) => (PageHeight - (2 * TabMargin)) / tabCount;
 
-    /// <summary>The middle of a tab. The first shell is at the top.</summary>
+    /// <summary>The middle of a tab. The notes are at the top.</summary>
     public static double TabY(int index, int tabCount)
     {
         return (PageHeight / 2) - TabMargin - (TabHeight(tabCount) * (index + 0.5));
     }
 
-    /// <param name="tabsOnLeft">How many shells the reader has already leafed past.</param>
+    /// <param name="tabsOnLeft">How many tabs the reader has already leafed past.</param>
     public static NotebookHit HitOpenBook(double x, double y, int tabCount, int tabsOnLeft)
     {
         double side = Math.Abs(x);
@@ -59,6 +67,32 @@ public static class NotebookLayout
     public static bool HitsClosedBook(double x, double y)
     {
         return Math.Abs(x) <= (PageWidth / 2) + TabWidth && Math.Abs(y) <= (PageHeight / 2) + CoverMargin;
+    }
+
+    /// <summary>Sideways turns the page and up or down selects lines. A press that hardly moves is a tap.</summary>
+    public static NotebookGesture GestureOf(double movedX, double movedY)
+    {
+        const double smallest = 0.008;
+        if (Math.Max(Math.Abs(movedX), Math.Abs(movedY)) < smallest)
+        {
+            return NotebookGesture.Undecided;
+        }
+
+        return Math.Abs(movedX) > Math.Abs(movedY) ? NotebookGesture.TurnPage : NotebookGesture.SelectLines;
+    }
+
+    /// <summary>The height of the middle of a line of text.</summary>
+    public static double LineY(string text, int line)
+    {
+        return (PageHeight / 2) - Margin - (LetterSize(text) * 0.5) - (LinePitch(text) * line);
+    }
+
+    /// <summary>The line at this height, or the nearest one above or below the text.</summary>
+    public static int LineAt(string text, double y)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        int line = (int)Math.Round((LineY(text, 0) - y) / LinePitch(text));
+        return Math.Clamp(line, 0, text.Split('\n').Length - 1);
     }
 
     /// <summary>The angle of a page held at this x: 0 lies on the right and 180 on the left.</summary>

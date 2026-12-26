@@ -37,17 +37,24 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((1, _notebook.Open));
         _steps.Enqueue((2, () => Check("The second opens it at the notes", _notebook.IsOpen && _notebook.Spread == 0)));
         _steps.Enqueue((0.1f, () => Screenshot("notes")));
-        _steps.Enqueue((1, () => _notebook.TurnTo(Notebook.SpreadOfShell(10))));
+        _steps.Enqueue((1, () => _notebook.TurnTo(Notebook.SpreadOfTab(11))));
         _steps.Enqueue((0.2f, () => Screenshot("turning")));
-        _steps.Enqueue((2, () => Check("A tab leads to its shell", !_notebook.IsTurning && _notebook.Spread == 31)));
-        _steps.Enqueue((0.1f, () => _notebook.TurnTo(33)));
+        _steps.Enqueue((2, () => Check("A tab leads to its shell", !_notebook.IsTurning && _notebook.Spread == 32)));
+        _steps.Enqueue((0.1f, () => _notebook.TurnTo(34)));
         _steps.Enqueue((2, () => Screenshot("table")));
-        _steps.Enqueue((1, () => _notebook.TurnTo(32)));
-        _steps.Enqueue((2, () => Check("Pages turn back", _notebook.Spread == 32)));
+        _steps.Enqueue((1, () => _notebook.TurnTo(33)));
+        _steps.Enqueue((2, () => Check("Pages turn back", _notebook.Spread == 33)));
+        _steps.Enqueue((0.1f, () => _notebook.TurnTo(1)));
+        _steps.Enqueue((1.5f, () => Screenshot("wind")));
+        _steps.Enqueue((0.5f, () => _notebook.TurnTo(33)));
+        _steps.Enqueue((1.5f, CopyLines));
+        _steps.Enqueue((0.1f, () => Screenshot("selection")));
+        _steps.Enqueue((1.5f, CheckCopy));
         _steps.Enqueue((0.1f, _notebook.PutBack));
+        _steps.Enqueue((0.1f, PressRealConsole));
         _steps.Enqueue((2, () => Check("The book goes back closed", !_notebook.IsHeld && !_notebook.IsOpen)));
         _steps.Enqueue((0.1f, _notebook.PressKey));
-        _steps.Enqueue((3, () => Check("The key opens it where it was", _notebook.IsOpen && _notebook.Spread == 32)));
+        _steps.Enqueue((3, () => Check("The key opens it where it was", _notebook.IsOpen && _notebook.Spread == 33)));
         _steps.Enqueue((0.1f, _notebook.PressKey));
         _steps.Enqueue((2, () => Check("The key puts it back", !_notebook.IsHeld)));
         _steps.Enqueue((0.1f, PrintWeather));
@@ -99,19 +106,77 @@ internal sealed class SelfTestRunner
         _notebook.PickUp();
     }
 
+    private void CopyLines()
+    {
+        _notebook.ShowSelectionForTest(6, 8);
+        Check("Lines can be copied", _notebook.CopyToClipboard("HE charge 3: 11 km = 18.70\u00b0"));
+    }
+
+    private void CheckCopy()
+    {
+        string notes = NotepadSection.ResolveByTag("MainNotes").TargetText.text;
+        Check("The copy is on the clipboard", notes.Contains("HE charge 3: 11 km = 18.70\u00b0", StringComparison.Ordinal));
+    }
+
+    // Presses the button on the computer in the bunker, so that the game's compiled code calls the patches itself.
+    // Calling the patched methods from here would also pass for ones that the game never calls.
+    private void PressRealConsole()
+    {
+        ArtilleryComputer computer = UnityEngine.Object.FindFirstObjectByType<ArtilleryComputer>();
+        FireMissionCardPrinter printer = UnityEngine.Object.FindFirstObjectByType<FireMissionCardPrinter>();
+        int index = 0;
+        while (printer.shellDefinitions[index].ShellId != "HE")
+        {
+            index++;
+        }
+
+        computer.rangeDial.accumulatedValue = 14;
+        computer.powderChargeDial.accumulatedValue = Charge;
+        printer.shellTypeDial.accumulatedValue = index;
+        printer.bearingDial.accumulatedValue = 120;
+        computer.OnCalculateButtonPressed();
+
+        GameState.TryReadShell(printer.shellDefinitions[index], Charge, out Shell shell, out ChargeSpec spec);
+        Solution solution = GameState.Solver.Solve(shell, spec, 14, 120, GameState.Conditions)!;
+        Equal("The real computer's elevation", computer.lastValidElevation, solution.ElevationDegrees);
+        Equal("The real flight time display", printer.timeToTargetCalculator.timeToTargetOdometer.targetNumber, solution.TimeSeconds);
+
+        FireMissionCard card = UnityEngine.Object.FindFirstObjectByType<FireMissionCard>();
+        if (card == null)
+        {
+            Check("The real console prints a card", false);
+            return;
+        }
+
+        string bearing = solution.AimBearingDegrees.ToString(printer.bearingFormat, System.Globalization.CultureInfo.CurrentCulture);
+        string seconds = solution.TimeSeconds.ToString(printer.timeToTargetFormat, System.Globalization.CultureInfo.CurrentCulture);
+        _log.Msg($"SELFTEST info: card bearing '{card.savedBearingToTarget}', time '{card.savedTimeToTarget}', aim {solution.AimBearingDegrees:0.000}.");
+        Check("The real card has the corrected bearing", card.savedBearingToTarget == bearing + printer.bearingSuffix && bearing != "120.0");
+        Check("The real card has the flight time", card.savedTimeToTarget == seconds + printer.timeToTargetSuffix);
+        UnityEngine.Object.Destroy(card.gameObject);
+    }
+
     private void PrintWeather()
     {
         Teleprinter printer = WeatherPrinter.FindPrinter();
         _log.Msg($"SELFTEST info: the printer is under '{printer.transform.parent.name}'.");
         Check("The wind goes to High Command's printer", printer.transform.parent.name == "Teleprinter HQ");
-        WeatherPrinter.Print(printer, WeatherReport.WindLine(new Conditions(8, 175, 50, true)));
+        // Orders like a mission's, which should come out with the wind in them.
+        GameState.MissionForTest = "Mission Chill";
+        Il2CppSystem.Collections.Generic.List<string> orders = new();
+        orders.Add("<i><b><smallcaps>High Command</smallcaps> to <smallcaps>Iron Nest:</smallcaps></b></i>\nFire at will.\n.\n<i><b><smallcaps>Glory to Castile!</smallcaps></b></i>");
+        printer.SubmitLines("Self-test", orders.Cast<Il2CppSystem.Collections.Generic.IEnumerable<string>>());
+        printer.TryStart();
     }
 
     private void CheckWeather()
     {
         Teleprinter printer = WeatherPrinter.FindPrinter();
         _log.Msg($"SELFTEST info: running {printer._isRunning}, waiting {printer._pendingJobs.Count}, paper: {printer._currentFullRich}");
-        Check("The report is on the paper", (printer._currentFullRich ?? "").Contains("WIND 8 M/S FROM 175 DEGREES (SOUTH)", StringComparison.Ordinal));
+        string paper = printer._currentFullRich ?? "";
+        int wind = paper.IndexOf("WIND 8 M/S FROM 175 DEGREES (SOUTH)", StringComparison.Ordinal);
+        Check("The wind is in the orders", wind > 0 && wind < paper.IndexOf("Glory", StringComparison.Ordinal));
+        Check("The wind is there once", wind == paper.LastIndexOf("WIND 8", StringComparison.Ordinal));
         Check("The printer has stopped", !printer._isRunning && printer._pendingJobs.Count == 0);
     }
 
@@ -217,12 +282,6 @@ internal sealed class SelfTestRunner
         Equal("The computer gives the arc elevation", computer.lastValidElevation, solution.ElevationDegrees);
         Equal("The computer's limits are put back", computer.maxElevation - computer.minElevation, 60);
 
-        TimeToTargetCalculator calculator = root.AddComponent<TimeToTargetCalculator>();
-        calculator.artilleryComputer = computer;
-        bool found = calculator.TryComputeTravelTime((float)solution.ElevationDegrees, Charge, out float seconds);
-        Check("The flight time display has a value", found);
-        Equal("The flight time display matches", seconds, solution.TimeSeconds);
-
         GameState.Mode = BallisticsMode.Standard;
         computer.OnCalculateButtonPressed();
         Equal("Standard computer is the straight line", computer.lastValidElevation, 12.0 * Range / Charge);
@@ -234,23 +293,6 @@ internal sealed class SelfTestRunner
         Conditions weather = GameState.Conditions;
         Impact windy = GameState.Solver.Fly(shell, spec, Elevation, 0, weather);
         Equal("Full range allows for the weather", gun.MapElevationToRange(Elevation), windy.RangeKilometres);
-
-        ArtilleryComputer computer = root.GetComponent<ArtilleryComputer>();
-        FireMissionCardPrinter printer = root.AddComponent<FireMissionCardPrinter>();
-        printer.bearingDial = Dial("Bearing", 90);
-        printer.bearingFormat = "0.0";
-        printer.bearingSuffix = "°";
-        printer.requireBearingUnlockToPrint = false;
-        ComputerPatch.PrinterForTest = printer;
-        computer.OnCalculateButtonPressed();
-        ComputerPatch.PrinterForTest = null;
-        Solution solution = GameState.Solver.Solve(shell, spec, Range, 90, weather)!;
-        string printed = printer.ResolveBearingForPrint();
-        _log.Msg($"SELFTEST info: wind {weather.WindMetresPerSecond} from {weather.WindFromDegrees}, card bearing {printed} for a target at 90.");
-        TimeToTargetCalculator calculator = root.GetComponent<TimeToTargetCalculator>();
-        calculator.TryComputeTravelTime((float)solution.ElevationDegrees, Charge, out float seconds);
-        Equal("The windy flight time matches the solution", seconds, solution.TimeSeconds);
-        Check($"The card prints {solution.AimBearingDegrees:0.0}°", printed == $"{solution.AimBearingDegrees:0.0}°" && printed != "90.0°");
     }
 
     private static DialInteractable Dial(string name, float value)

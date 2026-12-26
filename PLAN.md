@@ -121,7 +121,7 @@ The self-test can't reach these without writing campaign progress:
 2. In Full, the shell lands on the target when laid on the card's bearing, and the
    marker sits where the shell lands.
 3. The notebook can be reached and clicked, its pages can be dragged, and walking and aiming work after it is put back.
-   High Command's wind report follows its first message, and a resumed save doesn't print it twice.
+   The wind is in High Command's first orders, and a resumed save doesn't print it twice. Lines copy to the clipboard.
 4. A broken-computer mission is detected (Full stays calm) and can be beaten with
    the table.
 5. The tutorial and any step that waits for a particular elevation still advance.

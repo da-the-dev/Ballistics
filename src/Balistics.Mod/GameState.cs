@@ -33,6 +33,8 @@ internal static class GameState
 
     public static MelonLogger.Instance? Log { get; set; }
 
+    public static WeatherPrinter? Weather { get; set; }
+
     /// <summary>Saved, so that a run resumed in a later session still keeps its score off the leaderboards.</summary>
     public static MelonPreferences_Entry<bool>? UsedInRun { get; set; }
 
@@ -72,6 +74,9 @@ internal static class GameState
     public static IReadOnlyList<GunController> Guns => _guns;
 
 #if SELFTEST
+    /// <summary>Stands in for a mission in the main menu.</summary>
+    public static string MissionForTest { get; set; } = "";
+
     public static void UseGuns(GunController[] guns) => _guns = guns;
 #endif
 
@@ -79,9 +84,12 @@ internal static class GameState
     /// Call every frame. Looks again, about once a second, for things that change with the mission, and returns true
     /// when it did.
     /// </summary>
-    public static bool Refresh()
+    public static bool Refresh() => Refresh(isUrgent: false);
+
+    /// <param name="isUrgent">True looks right away, for events that can come before the next look.</param>
+    public static bool Refresh(bool isUrgent)
     {
-        if (Time.unscaledTime < _nextCheck)
+        if (!isUrgent && Time.unscaledTime < _nextCheck)
         {
             return false;
         }
@@ -91,6 +99,9 @@ internal static class GameState
 
         MissionManager missions = MissionManager.Instance;
         string mission = missions == null ? "" : missions.CurrentMissionSceneName ?? "";
+#if SELFTEST
+        mission = mission.Length == 0 ? MissionForTest : mission;
+#endif
         MissionSaveManager saves = UnityEngine.Object.FindFirstObjectByType<MissionSaveManager>();
         bool broken = saves != null && saves.CaptureBallisticCalculatorState() is { Broken: true };
         if (mission == _mission && broken == _computerBroken)

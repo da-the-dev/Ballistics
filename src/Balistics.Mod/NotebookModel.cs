@@ -27,6 +27,7 @@ internal sealed class NotebookModel
     private static readonly Color Gilt = new(0.85f, 0.70f, 0.40f);
     private static readonly Color TabPaper = new(0.72f, 0.62f, 0.42f);
     private static readonly Color TabCurrent = new(0.75f, 0.32f, 0.22f);
+    private static readonly Color Marker = new(0.90f, 0.72f, 0.10f);
     private static readonly Color Ink = new(0.08f, 0.07f, 0.06f);
 
     private readonly Material _surface;
@@ -40,13 +41,15 @@ internal sealed class NotebookModel
     private readonly TextMeshPro _rightPage;
     private readonly TextMeshPro _leafFront;
     private readonly TextMeshPro _leafBack;
+    private readonly Transform _selection;
+    private readonly List<Transform> _selectionEdges = new();
     private readonly List<Transform> _tabs = new();
     private readonly List<MeshRenderer> _tabFaces = new();
     private readonly Dictionary<TextMeshPro, Vector3[]> _flatInk = new();
 
     /// <param name="surface">A material from the game to copy, so that the book is lit like everything else.</param>
     /// <param name="textTemplate">One of the game's printed labels, for its font.</param>
-    public NotebookModel(Transform parent, Material surface, GameObject textTemplate, IReadOnlyList<string> shellIds)
+    public NotebookModel(Transform parent, Material surface, GameObject textTemplate, IReadOnlyList<string> tabNames)
     {
         _surface = surface;
         _textTemplate = textTemplate;
@@ -88,13 +91,22 @@ internal sealed class NotebookModel
         _leafBack.transform.localPosition = new Vector3(Width, 0, InkGap);
         _leafBack.transform.localRotation = Quaternion.Euler(0, 180, 0);
 
-        for (int index = 0; index < shellIds.Count; index++)
+        for (int index = 0; index < tabNames.Count; index++)
         {
-            AddTab(index, shellIds);
+            AddTab(index, tabNames);
+        }
+
+        _selection = Child("Selection", _root);
+        for (int edgeIndex = 0; edgeIndex < 4; edgeIndex++)
+        {
+            GameObject line = AddBox(
+                "Edge", _selection, Paint(Marker), new Vector3(-0.5f, -0.5f, 0), new Vector3(0.5f, 0.5f, 0.0002f));
+            _selectionEdges.Add(line.transform);
         }
 
         SetOpening(0);
         HideLeaf();
+        HideSelection();
     }
 
     public Transform Root => _root;
@@ -107,6 +119,34 @@ internal sealed class NotebookModel
         _cover.localPosition = new Vector3(0, 0, Mathf.Lerp(-BlockThickness - 0.0045f, 0, open));
         _cover.localRotation = Quaternion.Euler(0, Mathf.Lerp(-180, 0, open), 0);
         _spine.localRotation = Quaternion.Euler(0, Mathf.Lerp(0, 90, open), 0);
+    }
+
+    /// <summary>Draws a frame around some lines of a page, like the teleprinters do.</summary>
+    public void ShowSelection(bool isLeft, string text, int firstLine, int lastLine)
+    {
+        const float thickness = 0.0009f;
+        float halfLine = (float)NotebookLayout.LinePitch(text) / 2;
+        float top = (float)NotebookLayout.LineY(text, firstLine) + halfLine;
+        float bottom = (float)NotebookLayout.LineY(text, lastLine) - halfLine;
+        float near = (float)NotebookLayout.Margin / 2;
+        float width = Width - (near * 2);
+        float middle = (isLeft ? -Width : 0) + (Width / 2);
+
+        _selection.gameObject.SetActive(true);
+        // Just in front of the ink. The right-hand page lies higher.
+        _selection.localPosition = new Vector3(middle, (top + bottom) / 2, isLeft ? -0.0018f : -BlockThickness - 0.0012f);
+        PlaceEdge(0, new Vector2(0, (top - bottom) / 2), new Vector2(width, thickness));
+        PlaceEdge(1, new Vector2(0, (bottom - top) / 2), new Vector2(width, thickness));
+        PlaceEdge(2, new Vector2(-width / 2, 0), new Vector2(thickness, top - bottom));
+        PlaceEdge(3, new Vector2(width / 2, 0), new Vector2(thickness, top - bottom));
+    }
+
+    public void HideSelection() => _selection.gameObject.SetActive(false);
+
+    private void PlaceEdge(int index, Vector2 place, Vector2 size)
+    {
+        _selectionEdges[index].localPosition = new Vector3(place.x, place.y, 0);
+        _selectionEdges[index].localScale = new Vector3(size.x, size.y, 1);
     }
 
     public void SetPages(string left, string right)
@@ -138,13 +178,14 @@ internal sealed class NotebookModel
         BendInk(_leafBack, bend, isBack: true);
     }
 
-    /// <summary>Lays the tabs of the shells already leafed past on the left, and lets a turning page carry some.</summary>
-    public void SetTabs(int onLeft, int current, int carriedFrom, int carriedTo, float leafAngle)
+    /// <summary>Lays the tabs already leafed past on the left, and lets a turning page carry some.</summary>
+    /// <param name="open">How far the book is open. Tabs on the left come from under the closed cover with it.</param>
+    public void SetTabs(int onLeft, int current, int carriedFrom, int carriedTo, float leafAngle, float open)
     {
         for (int index = 0; index < _tabs.Count; index++)
         {
             bool isCarried = index >= carriedFrom && index < carriedTo;
-            float angle = isCarried ? leafAngle : index < onLeft ? 180 : 0;
+            float angle = isCarried ? leafAngle : index < onLeft ? 180 * open : 0;
             _tabs[index].localRotation = Quaternion.Euler(0, angle, 0);
             _tabs[index].localPosition = new Vector3(0, 0, LeafDepth(angle) + 0.0008f);
             _tabFaces[index].sharedMaterial = index == current ? _tabCurrentPaint! : _tabPaint!;
@@ -177,13 +218,13 @@ internal sealed class NotebookModel
         return Mathf.Lerp(-BlockThickness - 0.002f, -0.002f, angle / 180);
     }
 
-    private void AddTab(int index, IReadOnlyList<string> shellIds)
+    private void AddTab(int index, IReadOnlyList<string> tabNames)
     {
         _tabPaint ??= Paint(TabPaper);
         _tabCurrentPaint ??= Paint(TabCurrent);
-        float middle = (float)NotebookLayout.TabY(index, shellIds.Count);
-        float half = ((float)NotebookLayout.TabHeight(shellIds.Count) / 2) - 0.0009f;
-        Transform tab = Child($"Tab {shellIds[index]}", _root);
+        float middle = (float)NotebookLayout.TabY(index, tabNames.Count);
+        float half = ((float)NotebookLayout.TabHeight(tabNames.Count) / 2) - 0.0009f;
+        Transform tab = Child($"Tab {tabNames[index]}", _root);
         GameObject face = AddBox(
             "Tab",
             tab,
@@ -200,7 +241,7 @@ internal sealed class NotebookModel
             label.rectTransform.sizeDelta = new Vector2(TabWidth, half * 2) * TextScale;
             label.alignment = TextAlignmentOptions.Center;
             label.fontSize = 0.0062f * TextScale * 10;
-            label.text = shellIds[index];
+            label.text = tabNames[index];
             label.transform.localPosition = new Vector3(Width + (TabWidth / 2), middle, isBack ? 0.0006f : -0.0006f);
             label.transform.localRotation = Quaternion.Euler(0, isBack ? 180 : 0, 0);
         }

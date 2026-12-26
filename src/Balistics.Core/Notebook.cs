@@ -1,48 +1,52 @@
 namespace Balistics.Core;
 
-/// <summary>One page. The notes at the front have no shell or charge.</summary>
-public sealed record NotebookPage(string? ShellId, int Charge)
+/// <summary>One page. The notes at the front have a number instead of a shell and charge.</summary>
+public sealed record NotebookPage(string? ShellId, int Number)
 {
-    public static NotebookPage HowToAim { get; } = new(null, 0);
-
-    public static NotebookPage HowToCorrect { get; } = new(null, 1);
+    public bool IsNotes => ShellId == null;
 }
 
 /// <summary>
-/// The order of the pages. Two facing pages make a spread: first the notes, then three spreads for each shell with
-/// charges 1 and 2, 3 and 4, and 5 and 6.
+/// The order of the pages. Two facing pages make a spread: first two spreads of notes, then three for each shell with
+/// charges 1 and 2, 3 and 4, and 5 and 6. The notes and each shell have a tab.
 /// </summary>
 public sealed class Notebook
 {
+    public const string NotesTab = "NOTES";
+    private const int NotesSpreads = 2;
     private const int SpreadsPerShell = PowderCharge.Highest / 2;
 
     public Notebook(IEnumerable<string> shellIds)
     {
-        ShellIds = shellIds.OrderBy(id => id, StringComparer.Ordinal).ToList();
+        Tabs = shellIds.OrderBy(id => id, StringComparer.Ordinal).Prepend(NotesTab).ToList();
     }
 
-    public IReadOnlyList<string> ShellIds { get; }
+    public IReadOnlyList<string> Tabs { get; }
 
-    public int SpreadCount => 1 + (ShellIds.Count * SpreadsPerShell);
+    public int SpreadCount => NotesSpreads + ((Tabs.Count - 1) * SpreadsPerShell);
 
     /// <summary>The spread the book is open at. It stays there when the book is put away.</summary>
     public int Spread { get; private set; }
 
     public void GoTo(int spread) => Spread = Math.Clamp(spread, 0, SpreadCount - 1);
 
-    /// <summary>The shell's first spread.</summary>
-    public static int SpreadOfShell(int shellIndex) => 1 + (shellIndex * SpreadsPerShell);
+    /// <summary>The first spread behind a tab.</summary>
+    public static int SpreadOfTab(int tab) => tab == 0 ? 0 : NotesSpreads + ((tab - 1) * SpreadsPerShell);
 
-    /// <summary>The shell on a spread, or -1 for the notes.</summary>
-    public static int ShellOnSpread(int spread) => spread == 0 ? -1 : (spread - 1) / SpreadsPerShell;
-
-    public NotebookPage LeftPage(int spread) => spread == 0 ? NotebookPage.HowToAim : TablePage(spread, 1);
-
-    public NotebookPage RightPage(int spread) => spread == 0 ? NotebookPage.HowToCorrect : TablePage(spread, 2);
-
-    private NotebookPage TablePage(int spread, int chargeOnSpread)
+    /// <summary>The tab a spread belongs to.</summary>
+    public static int TabOfSpread(int spread)
     {
-        int spreadOfShell = (spread - 1) % SpreadsPerShell;
-        return new NotebookPage(ShellIds[ShellOnSpread(spread)], (spreadOfShell * 2) + chargeOnSpread);
+        return spread < NotesSpreads ? 0 : 1 + ((spread - NotesSpreads) / SpreadsPerShell);
+    }
+
+    public NotebookPage LeftPage(int spread) => Page(spread, 1);
+
+    public NotebookPage RightPage(int spread) => Page(spread, 2);
+
+    private NotebookPage Page(int spread, int side)
+    {
+        int tab = TabOfSpread(spread);
+        int number = ((spread - SpreadOfTab(tab)) * 2) + side;
+        return new NotebookPage(tab == 0 ? null : Tabs[tab], number);
     }
 }

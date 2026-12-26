@@ -21,7 +21,10 @@ internal static class Patches
         typeof(ImpactMarkerPatch),
         typeof(ComputerPatch),
         typeof(TravelTimePatch),
-        typeof(CardBearingPatch),
+        typeof(TravelTimeErrorPatch),
+        typeof(CardPatch),
+        typeof(CardTimePatch),
+        typeof(OrdersPatch),
         typeof(StartRunPatch),
         typeof(CompleteRunPatch),
         typeof(SteamScorePatch),
@@ -214,23 +217,15 @@ internal static class ImpactMarkerPatch
 [HarmonyPatch(typeof(ArtilleryComputer), nameof(ArtilleryComputer.OnCalculateButtonPressed))]
 internal static class ComputerPatch
 {
-    /// <summary>The shell of the last calculation, for the flight time, and its drift, for the card.</summary>
-    public static ShellDefinition? LastShell { get; private set; }
+    /// <summary>The answer the computer is giving right now, for the card and the flight time. Null otherwise.</summary>
+    public static Solution? Current { get; private set; }
 
-    public static double LastDriftDegrees { get; private set; }
-
-    public static double LastAimBearing { get; private set; }
-
-#if SELFTEST
-    public static FireMissionCardPrinter? PrinterForTest { get; set; }
-#endif
+    public static FireMissionCardPrinter? Printer { get; private set; }
 
     public static bool Prefix(ArtilleryComputer __instance, out (float Lowest, float Highest)? __state)
     {
         __state = null;
-        LastShell = null;
-        LastDriftDegrees = 0;
-        LastAimBearing = 0;
+        Current = null;
         if (!GameState.Active || __instance.rangeDial == null || __instance.powderChargeDial == null ||
             __instance.shellBlueprint == null)
         {
@@ -238,10 +233,6 @@ internal static class ComputerPatch
         }
 
         FireMissionCardPrinter printer = UnityEngine.Object.FindFirstObjectByType<FireMissionCardPrinter>();
-#if SELFTEST
-        // The test's printer is hidden, and Find skips hidden objects.
-        printer = PrinterForTest ?? printer;
-#endif
         ShellDefinition definition = DialledShell(printer) ?? __instance.shellBlueprint.shellDefinition;
         int charge = Mathf.Clamp(
             Mathf.RoundToInt(__instance.powderChargeDial.accumulatedValue), 1, PowderCharge.Highest);
@@ -261,9 +252,8 @@ internal static class ComputerPatch
             return false;
         }
 
-        LastShell = definition;
-        LastDriftDegrees = Math.IEEERemainder(bearing - solution.AimBearingDegrees, 360);
-        LastAimBearing = solution.AimBearingDegrees;
+        Current = solution;
+        Printer = printer;
         __state = (__instance.minElevation, __instance.maxElevation);
         __instance.minElevation = (float)solution.ElevationDegrees;
         __instance.maxElevation = (float)solution.ElevationDegrees;
@@ -273,6 +263,7 @@ internal static class ComputerPatch
     // A finalizer runs even if the game's method throws, so the computer is never left altered.
     public static void Finalizer(ArtilleryComputer __instance, (float Lowest, float Highest)? __state)
     {
+        Current = null;
         if (__state != null)
         {
             __instance.minElevation = __state.Value.Lowest;
@@ -301,53 +292,86 @@ internal static class ComputerPatch
     }
 }
 
-/// <summary>The computer's flight time display and the card work it out without a gun.</summary>
-[HarmonyPatch(typeof(TimeToTargetCalculator), nameof(TimeToTargetCalculator.TryComputeTravelTime))]
+// The game works out the flight time in TryComputeTravelTime, but a patch there throws when the game's own code calls
+// it. So these put our time in the places where the game shows its own.
+
+/// <summary>The flight time display on the computer.</summary>
+[HarmonyPatch(typeof(TimeToTargetCalculator), nameof(TimeToTargetCalculator.HandleCalculationSuccess))]
 internal static class TravelTimePatch
 {
-    public static bool Prefix(
-        TimeToTargetCalculator __instance,
-        float elevationDegrees,
-        int powderCharge,
-        ref float travelTime,
-        ref bool __result)
+    public static void Postfix(TimeToTargetCalculator __instance)
     {
-        ArtilleryComputer computer = __instance.artilleryComputer;
-        if (!GameState.Active || computer == null || computer.shellBlueprint == null)
-        {
-            return true;
-        }
-
-        ShellDefinition definition = ComputerPatch.LastShell ?? computer.shellBlueprint.shellDefinition;
-        if (!GameState.TryReadShell(definition, powderCharge, out Shell shell, out ChargeSpec spec))
-        {
-            return true;
-        }
-
-        // The same weather and bearing as the solution, so that this agrees with the stopwatch.
-        Impact impact = GameState.Solver.Fly(
-            shell, spec, elevationDegrees, ComputerPatch.LastAimBearing, GameState.Conditions);
-        travelTime = (float)impact.TimeSeconds;
-        __result = true;
-        return false;
-    }
-}
-
-/// <summary>In Full, the card gives the bearing to lay the turret on, which allows for the drift.</summary>
-[HarmonyPatch(typeof(FireMissionCardPrinter), nameof(FireMissionCardPrinter.ResolveBearingForPrint))]
-internal static class CardBearingPatch
-{
-    public static void Postfix(FireMissionCardPrinter __instance, ref string __result)
-    {
-        // An empty or blank result means the game doesn't want a bearing printed yet.
-        if (!GameState.Active || ComputerPatch.LastDriftDegrees == 0 || string.IsNullOrWhiteSpace(__result) ||
-            __instance.bearingDial == null)
+        if (ComputerPatch.Current == null)
         {
             return;
         }
 
-        double corrected = __instance.bearingDial.accumulatedValue - ComputerPatch.LastDriftDegrees;
-        __result = corrected.ToString(__instance.bearingFormat, CultureInfo.CurrentCulture) + __instance.bearingSuffix;
+        float seconds = (float)ComputerPatch.Current.TimeSeconds;
+        __instance.lastCalculatedTravelTime = seconds;
+        if (__instance.timeToTargetOdometer != null)
+        {
+            __instance.timeToTargetOdometer.targetNumber = seconds;
+        }
+    }
+}
+
+/// <summary>After an error the game works the time out again as a straight line. Keep the last good time instead.</summary>
+[HarmonyPatch(typeof(TimeToTargetCalculator), nameof(TimeToTargetCalculator.HandleCalculationError))]
+internal static class TravelTimeErrorPatch
+{
+    public static void Postfix(TimeToTargetCalculator __instance)
+    {
+        if (GameState.Active)
+        {
+            __instance.errorActive = false;
+        }
+    }
+}
+
+/// <summary>In Full, the card gives the bearing to lay the turret on, which allows for the drift.</summary>
+[HarmonyPatch(typeof(FireMissionCard), nameof(FireMissionCard.Apply))]
+internal static class CardPatch
+{
+    public static void Prefix(ref string bearingToTarget)
+    {
+        // Cards from a save come through here too, but not during a calculation. A blank bearing means the game
+        // doesn't want one printed yet.
+        FireMissionCardPrinter? printer = ComputerPatch.Printer;
+        if (ComputerPatch.Current == null || printer == null || string.IsNullOrWhiteSpace(bearingToTarget) ||
+            GameState.Conditions.IsCalm)
+        {
+            return;
+        }
+
+        bearingToTarget =
+            ComputerPatch.Current.AimBearingDegrees.ToString(printer.bearingFormat, CultureInfo.CurrentCulture) +
+            printer.bearingSuffix;
+    }
+}
+
+[HarmonyPatch(typeof(FireMissionCard), nameof(FireMissionCard.ApplyTimeToTarget))]
+internal static class CardTimePatch
+{
+    public static void Prefix(ref string timeToTarget)
+    {
+        FireMissionCardPrinter? printer = ComputerPatch.Printer;
+        if (ComputerPatch.Current != null && printer != null)
+        {
+            timeToTarget =
+                ComputerPatch.Current.TimeSeconds.ToString(printer.timeToTargetFormat, CultureInfo.CurrentCulture) +
+                printer.timeToTargetSuffix;
+        }
+    }
+}
+
+/// <summary>Puts the wind into High Command's first orders.</summary>
+[HarmonyPatch(typeof(Teleprinter), nameof(Teleprinter.SubmitLines))]
+internal static class OrdersPatch
+{
+    public static void Prefix(
+        Teleprinter __instance, ref Il2CppSystem.Collections.Generic.IEnumerable<string> lines)
+    {
+        GameState.Weather?.AddToOrders(__instance, ref lines);
     }
 }
 

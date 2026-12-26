@@ -10,7 +10,8 @@ namespace Balistics.Mod;
 
 /// <summary>
 /// The firing table as a book by the artillery computer. One click picks it up and a second opens it. Pages are
-/// dragged over, tabs jump to a shell, and a click beside the book puts it back.
+/// dragged over sideways, dragging up or down copies lines to the clipboard, tabs jump to a shell, and a click beside
+/// the book puts it back.
 /// </summary>
 internal sealed class NotebookItem
 {
@@ -40,12 +41,15 @@ internal sealed class NotebookItem
     private bool _wasPressed;
     private bool _wasHeld;
     private Turn? _turn;
+    private Press? _press;
 
     public NotebookItem(MelonLogger.Instance log) => _log = log;
 
     public bool IsHeld => _pickUp != null && _pickUp.IsHeld;
 
     public bool IsOpen => _open >= 1;
+
+    private float OpenShare => Mathf.SmoothStep(0, 1, _open);
 
     public int Spread => _book.Spread;
 
@@ -65,6 +69,20 @@ internal sealed class NotebookItem
         public float Goal { get; set; }
 
         public bool IsForward => To > From;
+    }
+
+    /// <summary>A press on a page that hasn't turned it. It ends in a tap or a selection of lines.</summary>
+    private sealed class Press
+    {
+        public bool IsLeft { get; init; }
+
+        public Vector2 Start { get; init; }
+
+        public bool IsSelecting { get; set; }
+
+        public int FirstLine { get; set; }
+
+        public int LastLine { get; set; }
     }
 
     /// <summary>Call every frame.</summary>
@@ -210,7 +228,7 @@ internal sealed class NotebookItem
         page.transform.SetParent(item.transform, false);
         page.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.back);
 
-        _model = new NotebookModel(page.transform, surface, text, _book.ShellIds);
+        _model = new NotebookModel(page.transform, surface, text, _book.Tabs);
         UnityEngine.Object.Destroy(text);
 
         _holder = NotebookModel.BuildHolder(manual.transform.parent, surface);
@@ -241,6 +259,7 @@ internal sealed class NotebookItem
         _wantsOpen = false;
         _wasHeld = false;
         _turn = null;
+        _press = null;
         ShowSpread();
         _log.Msg("The notebook is in its holder, to the right of the artillery computer.");
     }
@@ -332,6 +351,10 @@ internal sealed class NotebookItem
         {
             DragTurn(point, isPressed);
         }
+        else if (_press != null)
+        {
+            FollowPress(_press, point, isPressed);
+        }
         else if (isClick && !IsOpen)
         {
             ClickClosedBook(point);
@@ -361,18 +384,16 @@ internal sealed class NotebookItem
 
     private void ClickOpenBook(Vector2 point)
     {
-        int onLeft = Math.Max(0, Notebook.ShellOnSpread(_book.Spread));
-        NotebookHit hit = NotebookLayout.HitOpenBook(point.x, point.y, _book.ShellIds.Count, onLeft);
+        int onLeft = Notebook.TabOfSpread(_book.Spread);
+        NotebookHit hit = NotebookLayout.HitOpenBook(point.x, point.y, _book.Tabs.Count, onLeft);
         switch (hit.Spot)
         {
             case NotebookSpot.Tab:
-                TurnTo(Notebook.SpreadOfShell(hit.TabIndex));
+                TurnTo(Notebook.SpreadOfTab(hit.TabIndex));
                 break;
-            case NotebookSpot.RightPage when _book.Spread < _book.SpreadCount - 1:
-                StartTurn(_book.Spread + 1, isDragged: true);
-                break;
-            case NotebookSpot.LeftPage when _book.Spread > 0:
-                StartTurn(_book.Spread - 1, isDragged: true);
+            case NotebookSpot.LeftPage:
+            case NotebookSpot.RightPage:
+                _press = new Press { IsLeft = hit.Spot == NotebookSpot.LeftPage, Start = point };
                 break;
             case NotebookSpot.Outside:
                 PutBack();
@@ -380,10 +401,69 @@ internal sealed class NotebookItem
         }
     }
 
+    private void FollowPress(Press press, Vector2 point, bool isPressed)
+    {
+        NotebookPage page = press.IsLeft ? _book.LeftPage(_book.Spread) : _book.RightPage(_book.Spread);
+        string text = TextOf(page);
+        NotebookGesture gesture = NotebookLayout.GestureOf(point.x - press.Start.x, point.y - press.Start.y);
+        if (isPressed && !press.IsSelecting && gesture == NotebookGesture.TurnPage)
+        {
+            _press = null;
+            int next = _book.Spread + (press.IsLeft ? -1 : 1);
+            if (next >= 0 && next < _book.SpreadCount)
+            {
+                StartTurn(next, isDragged: true);
+            }
+
+            return;
+        }
+
+        int start = NotebookLayout.LineAt(text, press.Start.y);
+        int end = NotebookLayout.LineAt(text, point.y);
+        press.IsSelecting |= gesture == NotebookGesture.SelectLines;
+        press.FirstLine = Math.Min(start, press.IsSelecting ? end : start);
+        press.LastLine = Math.Max(start, press.IsSelecting ? end : start);
+        if (isPressed)
+        {
+            _model!.ShowSelection(press.IsLeft, text, press.FirstLine, press.LastLine);
+            return;
+        }
+
+        _press = null;
+        _model!.HideSelection();
+        CopyToClipboard(NotebookText.Copy(page, text, press.FirstLine, press.LastLine));
+    }
+
+#if SELFTEST
+    public void ShowSelectionForTest(int firstLine, int lastLine)
+    {
+        _model!.ShowSelection(true, TextOf(_book.LeftPage(_book.Spread)), firstLine, lastLine);
+    }
+#endif
+
+    /// <summary>Adds text to the notes on the player's clipboard, where the teleprinters' lines go too.</summary>
+    public bool CopyToClipboard(string text)
+    {
+        if (text.Length == 0)
+        {
+            return false;
+        }
+
+        NotepadSection notes = NotepadSection.ResolveByTag("MainNotes");
+        if (notes == null)
+        {
+            _log.Warning("The clipboard's notes were not found, so nothing was copied.");
+            return false;
+        }
+
+        notes.Write(text);
+        return true;
+    }
+
     private void HandleArrowKeys()
     {
         Keyboard keyboard = Keyboard.current;
-        if (keyboard == null || !IsHeld || !IsOpen)
+        if (keyboard == null || !IsHeld || !IsOpen || _press != null)
         {
             return;
         }
@@ -497,18 +577,18 @@ internal sealed class NotebookItem
     private void PoseTurn()
     {
         Turn turn = _turn!;
-        int from = Math.Max(0, Notebook.ShellOnSpread(Math.Min(turn.From, turn.To)));
-        int to = Math.Max(0, Notebook.ShellOnSpread(Math.Max(turn.From, turn.To)));
+        int from = Notebook.TabOfSpread(Math.Min(turn.From, turn.To));
+        int to = Notebook.TabOfSpread(Math.Max(turn.From, turn.To));
         _model!.SetLeafAngle(turn.Angle);
-        _model.SetTabs(from, Notebook.ShellOnSpread(turn.To), from, to, turn.Angle);
+        _model.SetTabs(from, Notebook.TabOfSpread(turn.To), from, to, turn.Angle, OpenShare);
     }
 
     private void ShowSpread()
     {
-        int shell = Notebook.ShellOnSpread(_book.Spread);
+        int tab = Notebook.TabOfSpread(_book.Spread);
         _model!.HideLeaf();
         _model.SetPages(TextOf(_book.LeftPage(_book.Spread)), TextOf(_book.RightPage(_book.Spread)));
-        _model.SetTabs(Math.Max(0, shell), shell, 0, 0, 0);
+        _model.SetTabs(tab, tab, 0, 0, 0, OpenShare);
     }
 
     private void AnimateOpening()
@@ -519,6 +599,8 @@ internal sealed class NotebookItem
         if (_wasHeld && !isHeld)
         {
             _wantsOpen = false;
+            _press = null;
+            _model!.HideSelection();
         }
 
         _wasHeld = isHeld;
@@ -531,16 +613,19 @@ internal sealed class NotebookItem
         }
 
         _open = Mathf.MoveTowards(_open, goal, Time.unscaledDeltaTime / SecondsToOpen);
-        _model!.SetOpening(Mathf.SmoothStep(0, 1, _open));
+        _model!.SetOpening(OpenShare);
+        if (_turn == null)
+        {
+            int tab = Notebook.TabOfSpread(_book.Spread);
+            _model.SetTabs(tab, tab, 0, 0, 0, OpenShare);
+        }
     }
 
     private static string TextOf(NotebookPage page)
     {
         if (page.ShellId == null)
         {
-            return page == NotebookPage.HowToAim
-                ? NotebookText.HowToAim(GameState.Mode, GameState.Conditions)
-                : NotebookText.HowToCorrect(GameState.Mode, GameState.Conditions);
+            return NotebookText.Notes(page.Number, GameState.Mode, GameState.Conditions);
         }
 
         if (GameState.Mode == BallisticsMode.Standard)
@@ -548,7 +633,7 @@ internal sealed class NotebookItem
             return NotebookText.StandardRule;
         }
 
-        IReadOnlyList<FiringTableRow> rows = FiringTablePages.Page(page.ShellId, page.Charge);
-        return NotebookText.Table(page.ShellId, page.Charge, rows, GameState.Mode == BallisticsMode.Full);
+        IReadOnlyList<FiringTableRow> rows = FiringTablePages.Page(page.ShellId, page.Number);
+        return NotebookText.Table(page.ShellId, page.Number, rows, GameState.Mode == BallisticsMode.Full);
     }
 }

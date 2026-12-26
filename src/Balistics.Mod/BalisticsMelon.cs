@@ -3,7 +3,7 @@ using MelonLoader;
 using MelonLoader.Preferences;
 using UnityEngine.InputSystem;
 
-[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.1.0", "Balistics contributors")]
+[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.2.0", "Balistics contributors")]
 // The names MelonLoader prints in Latest.log: developer first, then game.
 [assembly: MelonGame("Iron Nest", "Iron Nest Heavy Turret Simulator")]
 // The patches are applied by hand, after checking for a mod that patches the same methods.
@@ -102,6 +102,7 @@ public sealed class BalisticsMelon : MelonMod
         GameState.Log = LoggerInstance;
         _notebook = new NotebookItem(LoggerInstance);
         _weather = new WeatherPrinter(LoggerInstance);
+        GameState.Weather = _weather;
         ApplySettings();
 #if SELFTEST
         _selfTest = new SelfTest.SelfTestRunner(this, _notebook);

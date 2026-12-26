@@ -19,7 +19,7 @@ computer assumes its own reference shell.
 | Full | Arc plus wind and Earth rotation. The card prints the bearing to lay the turret on |
 
 The game has no weather, so in Full each mission has its own wind, the same every time you play it. High
-Command sends it by teleprinter after its first orders, and the notebook shows it too. A mission with a broken computer
+Command gives it in its first orders, and the notebook shows it too. A mission with a broken computer
 is always calm.
 
 The firing table is a red book in a holder to the right of the artillery computer. It is there during missions.
@@ -29,11 +29,13 @@ The firing table is a red book in a holder to the right of the artillery compute
 | Pick it up | Click it |
 | Open it | Click it again |
 | Do both at once, or put it back | F7 |
-| Turn a page | Drag the page over, or use the left and right arrow keys |
-| Jump to a shell | Click its tab |
+| Turn a page | Drag it sideways, or use the left and right arrow keys |
+| Copy to your clipboard | Click a line, or drag up or down over several |
+| Jump to a shell or the notes | Click the tab |
 | Put it back | Click beside the book, or press Esc |
 
-It opens at the page you left it on. The first two pages explain how to use the numbers. Every page is also written to
+It opens at the page you left it on. The NOTES tab explains how to use the numbers and correct
+for the wind by hand. Every page is also written to
 `UserData/Balistics/firing-tables.txt` in the game folder, for printing. Interpolating between two rows lands within
 0.25 km.
 
