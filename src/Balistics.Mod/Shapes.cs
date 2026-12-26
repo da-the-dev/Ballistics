@@ -94,6 +94,30 @@ internal sealed class Shapes
         return Solid(name, parent, color, points, triangles);
     }
 
+    /// <summary>A flat triangle facing the reader, between two depths, such as a pointer.</summary>
+    public GameObject Triangle(string name, Transform parent, Color color, Vector2 a, Vector2 b, Vector2 c, float near, float far)
+    {
+        List<Vector3> points = new();
+        List<int> triangles = new();
+        Vector2[] corners = { a, b, c };
+        foreach (float depth in new[] { near, far })
+        {
+            AddFace(points, triangles, corners.Select(corner => new Vector3(corner.x, corner.y, depth)).ToArray());
+        }
+
+        for (int index = 0; index < corners.Length; index++)
+        {
+            Vector2 here = corners[index];
+            Vector2 next = corners[(index + 1) % corners.Length];
+            AddFace(
+                points,
+                triangles,
+                new[] { new Vector3(here.x, here.y, near), new Vector3(next.x, next.y, near), new Vector3(next.x, next.y, far), new Vector3(here.x, here.y, far) });
+        }
+
+        return Solid(name, parent, color, points, triangles);
+    }
+
     /// <summary>A cylinder lying left to right, from x0 to x1, around the given height and depth.</summary>
     public GameObject Cylinder(
         string name, Transform parent, Color color, float x0, float x1, float radius, float height = 0, float depth = 0)

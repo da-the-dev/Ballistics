@@ -46,7 +46,7 @@ internal sealed class NotebookItem : DeskItem
 
     protected override Vector3 HeldPosition => new(0, 0, 0.335f);
 
-    protected override (Vector3 Middle, Vector3 Size) ClickBox => (Vector3.zero, new Vector3(0.30f, 0.35f, 0.05f));
+    protected override (Vector3 Middle, Vector3 Size)? ClickBox => (Vector3.zero, new Vector3(0.30f, 0.35f, 0.05f));
 
     /// <summary>A page on its way over. While dragged, it follows the cursor.</summary>
     private sealed class Turn
@@ -163,12 +163,38 @@ internal sealed class NotebookItem : DeskItem
         Log.Msg("The notebook is in its holder, to the right of the artillery computer.");
     }
 
+    // A hand over what can be clicked, and arrows while a page or a selection is being dragged.
+    private Pointer PointerAt(Vector2 point)
+    {
+        if (_turn != null)
+        {
+            return _turn.IsDragged ? Pointer.Drag : Pointer.Normal;
+        }
+
+        if (_press != null)
+        {
+            return _press.IsSelecting ? Pointer.DragUpDown : Pointer.Hand;
+        }
+
+        if (!IsOpen)
+        {
+            return NotebookLayout.HitsClosedBook(point.x, point.y) ? Pointer.Hand : Pointer.Normal;
+        }
+
+        int onLeft = Notebook.TabOfSpread(_book.Spread);
+        NotebookHit hit = NotebookLayout.HitOpenBook(point.x, point.y, _book.Tabs.Count, onLeft);
+        return hit.Spot == NotebookSpot.Outside ? Pointer.Normal : Pointer.Hand;
+    }
+
     private void HandleMouse()
     {
         if (!IsHeld || IsMoving || Cursor == null || !TryFindOn(_model!.Root.parent, Cursor.Value, out Vector2 point))
         {
+            ShowPointer(Pointer.Normal);
             return;
         }
+
+        ShowPointer(PointerAt(point));
 
         // The page lies in the parent of the model, which doesn't shift when the book opens.
         if (_turn != null)

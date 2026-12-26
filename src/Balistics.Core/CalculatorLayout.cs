@@ -35,12 +35,11 @@ public static class CalculatorLayout
     public const double DrumRadius = 0.062;
     public const double DrumHeight = 0.086;
 
-    // Angles go up from the reader's side of a drum, in degrees.
-    public const double LeverZeroAngle = 74;
+    // Angles go up from the reader's side of a drum, in degrees. A lever's pointer and the digit it points at share
+    // one angle and one radius, so that they line up from wherever they are seen.
+    public const double LeverZeroAngle = 71;
     public const double LeverStep = 8.6;
 
-    // The digits are printed a little below the lever that points at them.
-    private const double LeverDigitDrop = 3;
     private const double LeverDigitOffset = 0.0098;
 
     public const double DialHeight = 0.0316;
@@ -56,10 +55,13 @@ public static class CalculatorLayout
 
     public static double TurnDialX(int place) => UnitsLeverX - ((CrankMachine.ResultDigits + 0.55 + place) * Pitch);
 
+    /// <summary>The angle of a lever set to a digit, or of the digit itself.</summary>
+    public static double LeverAngle(double digit) => LeverZeroAngle - (digit * LeverStep);
+
     /// <summary>Where a lever's printed digit is.</summary>
     public static Point3 LeverDigit(int lever, int digit)
     {
-        double angle = (LeverZeroAngle - LeverDigitDrop - (digit * LeverStep)) * Math.PI / 180;
+        double angle = LeverAngle(digit) * Math.PI / 180;
         const double radius = DrumRadius + 0.0004;
         return new Point3(
             LeverX(lever) + LeverDigitOffset, DrumHeight + (radius * Math.Sin(angle)), -radius * Math.Cos(angle));
@@ -78,6 +80,18 @@ public static class CalculatorLayout
             CalculatorControl.ResultWindow => new Point3(ResultDialX(3) + moved, 0.047, -0.087),
             _ => new Point3(0, DrumHeight, -DrumRadius),
         };
+    }
+
+    /// <summary>
+    /// Where the carriage is while its key is dragged: between places, and no further than the ends.
+    /// </summary>
+    /// <param name="start">The place it was in when the key was taken hold of.</param>
+    /// <param name="movedPixels">How far the cursor has moved to the right since.</param>
+    /// <param name="pixelsPerPlace">How wide one place is on screen.</param>
+    public static double DraggedCarriage(int start, double movedPixels, double pixelsPerPlace)
+    {
+        double place = pixelsPerPlace > 0 ? start + (movedPixels / pixelsPerPlace) : start;
+        return Math.Clamp(place, 0, CrankMachine.CarriagePlaces - 1);
     }
 
     /// <summary>The nearest control along a ray from the reader's eye.</summary>

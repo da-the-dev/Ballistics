@@ -18,6 +18,9 @@ the design is in [PLAN.md](PLAN.md).
 - `DeskItem` turns a copy of the manual into something to pick up; the notebook and calculator are two. What a click
   hits is worked out in Core (`CalculatorLayout`, `CardLayout`), from the same numbers the models are built with. The
   calculator's design file is `../design/calculator-review.blend`. Never commit it.
+- The guide's sheets are drawn by `tools/guide/draw.py`. The paper in the game is 0.707 as wide as it is high.
+- `Station` copies the artillery computer's `CameraZoneTrigger` and camera. The space it uses has the multiplayer card
+  desk in multiplayer, where the mod is off.
 - Text in Unity's default font draws nothing here, with no error. Use one of the game's fonts.
 - The compiler folded some small methods into their callers, so a patch on them never fires even though calling them
   from a test works. Test through what the player does, such as the Calculate button.

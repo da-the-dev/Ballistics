@@ -22,16 +22,20 @@ internal sealed class SelfTestRunner
     private readonly NotebookItem _notebook;
     private readonly CalculatorItem _calculator;
     private readonly HandCard _card;
+    private readonly GuideItem _guide;
+    private readonly Station _station;
     private readonly Queue<(float Seconds, Action Step)> _steps = new();
     private int _failures;
     private float _nextStep = SecondsBeforeStart;
 
-    public SelfTestRunner(BalisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandCard card)
+    public SelfTestRunner(BalisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandCard card, GuideItem guide, Station station)
     {
         _melon = melon;
         _notebook = notebook;
         _calculator = calculator;
         _card = card;
+        _guide = guide;
+        _station = station;
         _log = melon.LoggerInstance;
 
         // Each step waits for the seconds before it, so that animations can finish.
@@ -70,18 +74,38 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((2.5f, () => Screenshot("calculator")));
         _steps.Enqueue((0.5f, CheckPrintedCard));
         _steps.Enqueue((0.1f, CircleTheCrank));
+        _steps.Enqueue((0.1f, DragTheKey));
+        _steps.Enqueue((0.5f, CheckPointers));
         _steps.Enqueue((0.1f, _calculator.PutBack));
         _steps.Enqueue((2, () => Check("The calculator goes back", !_calculator.IsHeld)));
+        _steps.Enqueue((0.1f, _guide.PickUp));
+        _steps.Enqueue((2, () => Screenshot("guide-1")));
+        _steps.Enqueue((0.5f, TurnTheGuide));
+        _steps.Enqueue((1, () => Screenshot("guide-2")));
+        _steps.Enqueue((0.5f, () => _guide.Click(false)));
+        _steps.Enqueue((2, () => Check("The guide goes back", !_guide.IsHeld)));
+        _steps.Enqueue((0.1f, LookFromStation));
+        _steps.Enqueue((1, () => Screenshot("station")));
         _steps.Enqueue((0.1f, PrintWeather));
         _steps.Enqueue((1, LookAtDesk));
         _steps.Enqueue((1, () => Screenshot("rest")));
         _steps.Enqueue((13, CheckWeather));
+        _steps.Enqueue((0.5f, UseStation));
+        _steps.Enqueue((2.5f, () => Screenshot("station-live")));
         _steps.Enqueue((1, () => _log.Msg($"SELFTEST finished with {_failures} failures.")));
         _steps.Enqueue((1, Application.Quit));
     }
 
     public void Update()
     {
+        // Someone using the Mac takes the focus from the test's window, and the game then pauses itself, which stops
+        // every animation. This is only ever a copy of the game.
+        Application.runInBackground = true;
+        if (Time.timeScale == 0)
+        {
+            Time.timeScale = 1;
+        }
+
         if (_steps.Count == 0 || Time.unscaledTime < _nextStep)
         {
             return;
@@ -280,6 +304,80 @@ internal sealed class SelfTestRunner
         Check("The printed card has the range and bearing", paper.savedDistanceToTarget.EndsWith("km", StringComparison.Ordinal) && paper.savedBearingToTarget.StartsWith("87", StringComparison.Ordinal));
         printer.spawnedCardInstances.Remove(instance);
         UnityEngine.Object.Destroy(instance);
+    }
+
+    // Drags the carriage key two places right, and then far to the left.
+    private void DragTheKey()
+    {
+        float width = _calculator.ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, 1)).x -
+            _calculator.ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, 0)).x;
+        DragKeyBy(width * 2.2f);
+        Check($"The key drags two places: {_calculator.Machine.Carriage}", _calculator.Machine.Carriage == 2);
+        DragKeyBy(width * -6);
+        Check($"And stops at the far left: {_calculator.Machine.Carriage}", _calculator.Machine.Carriage == 0);
+    }
+
+    private void DragKeyBy(float across)
+    {
+        Vector2 start = _calculator.ScreenPointOf(
+            CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, _calculator.Machine.Carriage));
+        _calculator.Press(start);
+        for (int step = 1; step <= 10; step++)
+        {
+            _calculator.Move(start + new Vector2(across * step / 10, 0));
+        }
+
+        _calculator.Release(start + new Vector2(across, 0));
+    }
+
+    // Checked in one go, before the next frame reads the real mouse again.
+    private void CheckPointers()
+    {
+        Vector2 lever = _calculator.ScreenPointOf(CalculatorLayout.LeverDigit(2, 5));
+        Check($"A hand over a lever: {_calculator.PointerAt(lever)}", _calculator.PointerAt(lever) == Pointer.Hand);
+        Vector2 empty = new(Screen.width * 0.97f, Screen.height * 0.97f);
+        Check($"The ordinary cursor off the machine: {_calculator.PointerAt(empty)}", _calculator.PointerAt(empty) == Pointer.Normal);
+        _calculator.Press(lever);
+        Check($"Arrows while a lever is held: {_calculator.PointerAt(lever)}", _calculator.PointerAt(lever) == Pointer.DragUpDown);
+        _calculator.ShowPointer(Pointer.DragUpDown);
+        bool isSet = false;
+        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<InteractableRuntimeCursorOverride>()))
+        {
+            InteractableRuntimeCursorOverride ours = found.Cast<InteractableRuntimeCursorOverride>();
+            isSet |= ours.gameObject.name == "Crank calculator" && ours.HasHoverOverride;
+        }
+
+        Check("The game is given the cursor's picture", isSet);
+        _calculator.Release(lever);
+    }
+
+    private void TurnTheGuide()
+    {
+        Vector2 middle = new(Screen.width / 2f, Screen.height / 2f);
+        Check("The guide is held in the middle of the view", _guide.IsHeld && _guide.IsOnPaper(middle));
+        _guide.Click(true);
+        Check($"A click turns it over: sheet {_guide.Sheet + 1}", _guide.Sheet == 1);
+    }
+
+    private void LookFromStation()
+    {
+        CameraZoneTrigger? trigger = _station.Trigger;
+        Check("The station is built", trigger != null && trigger.zoneCamera != null && trigger.zoneCamera.name == "Balistics station camera");
+        Camera camera = new GameObject("Station view").AddComponent<Camera>();
+        camera.CopyFrom(Camera.main);
+        camera.depth = 101;
+        camera.fieldOfView = 60;
+        camera.transform.position = Station.ViewFrom;
+        camera.transform.LookAt(Station.ViewAt);
+    }
+
+    // Switches the station on with the game's own code, as pressing E there would.
+    private void UseStation()
+    {
+        UnityEngine.Object.Destroy(GameObject.Find("Station view"));
+        CameraZoneTrigger trigger = _station.Trigger!;
+        trigger.ForceActivateImmediate();
+        Check($"The station switches on: {trigger.consoleActive}", trigger.consoleActive);
     }
 
     // A drag in a circle around the crank's hub, clockwise and then back.

@@ -37,6 +37,11 @@ internal sealed class CalculatorModel
     private static readonly Color Slot = new(0.06f, 0.06f, 0.06f);
     private static readonly Color Red = new(0.68f, 0.24f, 0.18f);
     private static readonly Color Gilt = new(0.88f, 0.74f, 0.46f);
+    // The digit a lever points at is lit, and the others on its column stand back.
+    private static readonly Color Lit = new(1.00f, 0.97f, 0.86f);
+    private static readonly Color Unlit = new(0.60f, 0.50f, 0.31f);
+    private static readonly Color PointerBrass = new(1.00f, 0.80f, 0.34f);
+    private static readonly Color PointerRed = new(0.95f, 0.34f, 0.22f);
     private static readonly Color Wood = new(0.43f, 0.29f, 0.19f);
 
     private readonly Shapes _shapes;
@@ -44,6 +49,8 @@ internal sealed class CalculatorModel
     private readonly Transform _crank;
     private readonly Transform[] _levers = new Transform[CrankMachine.LeverCount];
     private readonly Transform[] _wings = new Transform[2];
+    private readonly TextMeshPro[,] _leverDigits = new TextMeshPro[CrankMachine.LeverCount, 10];
+    private readonly int[] _lit = new int[CrankMachine.LeverCount];
     private readonly Dial[] _result = new Dial[CrankMachine.ResultDigits];
     private readonly Dial[] _turns = new Dial[CrankMachine.TurnDigits];
 
@@ -73,8 +80,14 @@ internal sealed class CalculatorModel
 
     public void SetLever(int index, float digit)
     {
-        float angle = (float)(CalculatorLayout.LeverZeroAngle - (digit * CalculatorLayout.LeverStep));
-        _levers[index].localRotation = Quaternion.Euler(angle, 0, 0);
+        _levers[index].localRotation = Quaternion.Euler((float)CalculatorLayout.LeverAngle(digit), 0, 0);
+        int nearest = Mathf.Clamp(Mathf.RoundToInt(digit), 0, 9);
+        if (nearest != _lit[index])
+        {
+            _leverDigits[index, _lit[index]].color = Unlit;
+            _leverDigits[index, nearest].color = Lit;
+            _lit[index] = nearest;
+        }
     }
 
     public void SetResultDial(int place, float digit) => _result[place].Show(digit);
@@ -147,7 +160,7 @@ internal sealed class CalculatorModel
 
     private void BuildLevers()
     {
-        float top = (float)CalculatorLayout.LeverZeroAngle + 3;
+        float top = (float)CalculatorLayout.LeverZeroAngle + 6;
         float bottom = top - (9 * (float)CalculatorLayout.LeverStep) - 6;
         for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
         {
@@ -158,26 +171,29 @@ internal sealed class CalculatorModel
                 Point3 place = CalculatorLayout.LeverDigit(lever, digit);
                 double angle = Math.Atan2(place.Y - CalculatorLayout.DrumHeight, -place.Z) * 180 / Math.PI;
                 TextMeshPro label = _shapes.Label(
-                    "Digit", Root, Gilt, digit.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.0125f);
+                    "Digit",
+                    Root,
+                    digit == 0 ? Lit : Unlit,
+                    digit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    0.0125f);
+                _leverDigits[lever, digit] = label;
                 label.transform.localPosition = new Vector3((float)place.X, (float)place.Y, (float)place.Z);
                 label.transform.localRotation = Quaternion.Euler((float)angle, 0, 0);
             }
 
-            // The red lever is the ones digit of an elevation or a range, so that the decimals are easy to line up.
+            // A pointer at the same depth as the digits, so that it is level with its number from wherever it is seen.
+            // The red one is the ones digit of an elevation or a range, so that the decimals are easy to line up.
             _levers[lever] = Shapes.Child($"Lever {lever}", Root);
             _levers[lever].localPosition = new Vector3(x, Height, 0);
-            _shapes.Box(
-                "Pin",
+            _shapes.Triangle(
+                "Pointer",
                 _levers[lever],
-                Nickel,
-                new Vector3(-0.0015f, -0.0015f, -(Radius + 0.013f)),
-                new Vector3(0.0015f, 0.0015f, -(Radius - 0.004f)));
-            _shapes.Box(
-                "Knob",
-                _levers[lever],
-                lever == 2 ? Red : Nickel,
-                new Vector3(-0.0046f, -0.003f, -(Radius + 0.019f)),
-                new Vector3(0.0046f, 0.003f, -(Radius + 0.011f)));
+                lever == 2 ? PointerRed : PointerBrass,
+                new Vector2(-0.008f, 0.0052f),
+                new Vector2(0.0056f, 0),
+                new Vector2(-0.008f, -0.0052f),
+                -(Radius + 0.0018f),
+                -(Radius + 0.0004f));
             SetLever(lever, 0);
         }
     }

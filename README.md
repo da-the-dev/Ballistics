@@ -41,7 +41,12 @@ for the wind by hand. Every page is also written to
 
 ### Working by hand
 
-A crank calculator sits on a shelf under the firing table book, with a fire mission card you fill in yourself.
+A crank calculator sits on a shelf under the firing table book, with a fire mission card you fill in yourself. A
+gunnery guide hangs to the right of the book: click it to hold it up, click the paper to turn it over, and click
+beside it to put it down.
+
+To work there, stand to the right of the artillery computer and press E. The view then holds on the book, the
+calculator and the guide, as it does at the game's own consoles.
 
 1. Click a row in the book. The card gets the shell, the charge, that row's range and elevation, and the gap to the
    next row. Pick the row just below your range.
@@ -54,16 +59,16 @@ A crank calculator sits on a shelf under the firing table book, with a fire miss
 
 | To | Do this |
 |---|---|
-| Set a lever | Click a number beside it, drag up or down, or scroll |
+| Set a lever | Click a number beside it, drag up or down, or scroll. The brass pointer is level with its number |
 | Turn the crank | Circle the mouse around it: clockwise adds, the other way subtracts. A click or a scroll step also turns it |
-| Shift the carriage | Click the red key, or scroll over it |
+| Shift the carriage | Drag the red key left or right. A click moves it one place |
 | Clear the result or the turn counter | Click the wing nut at that end |
 | Put it back | Click beside the machine, or press Esc |
 
 For AP at 10.15 km on charge 3, the book gives 17.18 at 10 km and 2.28 more at 11 km. You want 0.15 of that gap:
 
-1. Set 1718 on the levers, click the red key twice, turn once, and clear the turn counter.
-2. Set 228, scroll the key down one place and turn once, then down again and turn five times.
+1. Set 1718 on the levers, drag the red key two places right, turn once, and clear the turn counter.
+2. Set 228, drag the key one place back and turn once, then one more and turn five times.
 3. The result reads 17.52, and the turn counter reads 15, your 0.15.
 
 The red lever is the ones digit of an elevation, so line the numbers up on it. The two darker result dials only build

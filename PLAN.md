@@ -91,7 +91,8 @@ a book by the artillery computer that is also written to a text file for printin
 
 A crank calculator and a hand-written fire mission card. The book writes a table row on the card, the clipboard or the
 card's wheels give range and bearing, the machine finds the elevation between rows, and the game's printer turns the
-card into one of its own. The design was agreed on a Blender model (`../design/calculator-review.blend`).
+card into one of its own. The design was agreed on a Blender model (`../design/calculator-review.blend`). A gunnery
+guide drawn in the manuals' style explains it, and a station like the game's consoles holds the view on all three.
 
 Agreed next, in order:
 
@@ -125,7 +126,7 @@ solution by default. Showing the high one is a later option.
 | M2 Solver | Done, covered by unit tests |
 | M3 Arc in the game | Patches checked by the self-test. **Not yet played in a mission** |
 | M4 Firing table | A notebook, checked by the self-test from the main menu. **Not yet used in a mission** |
-| M4b Hand calculator | Built and checked by the self-test from the main menu. **Not yet used with a mouse** |
+| M4b Hand calculator | Used in a skirmish: a shot laid by hand with a printed card. The station is **not yet walked to** |
 | M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
 | M6 Tuning | Per-shell mass and drag are estimates. **No campaign playthrough yet** |
 
@@ -141,8 +142,8 @@ The self-test can't reach these without writing campaign progress:
 4. A broken-computer mission is detected (Full stays calm) and can be beaten with
    the table.
 5. The tutorial and any step that waits for a particular elevation still advance.
-6. By hand: the crank can be circled, levers and clipboard lines dragged, the card stays clear of the clipboard, and
-   the printed card can be picked up and used.
+6. By hand: the station to the right of the computer can be walked to and used with E, the hand and arrow cursors
+   show over the controls, and one swipe of a trackpad moves a lever one step.
 
 ## Risks
 

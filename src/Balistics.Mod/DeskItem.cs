@@ -6,6 +6,15 @@ using UnityEngine.Events;
 
 namespace Balistics.Mod;
 
+/// <summary>The cursor's picture while it is over something of ours.</summary>
+internal enum Pointer
+{
+    Normal,
+    Hand,
+    DragUpDown,
+    Drag,
+}
+
 /// <summary>
 /// Something of ours that lies in the bunker and can be picked up. It is a copy of the game's manual by the computer,
 /// which brings the pickup, the sound, the freed mouse and Esc to put it down, with our own shapes inside.
@@ -24,6 +33,11 @@ internal abstract class DeskItem
     private float _nextBuild;
     private bool _hasWarned;
     private bool _wasPressed;
+    private readonly List<InteractableRuntimeCursorOverride> _cursorOverrides = new();
+    private Texture2D? _hand;
+    private Texture2D? _upDown;
+    private Texture2D? _move;
+    private Pointer _pointer;
 
     protected DeskItem(MelonLogger.Instance log) => Log = log;
 
@@ -46,8 +60,19 @@ internal abstract class DeskItem
     /// <summary>Where it is held, from the camera: right, up and forward.</summary>
     protected abstract Vector3 HeldPosition { get; }
 
-    /// <summary>The box a click finds while it rests, in the page space: width, height and depth.</summary>
-    protected abstract (Vector3 Middle, Vector3 Size) ClickBox { get; }
+    /// <summary>How large it is held. The manual it is copied from shrinks to 0.78.</summary>
+    protected virtual float HeldSize => 1;
+
+    /// <summary>
+    /// The box a click finds while it rests, in the page space: width, height and depth. Null keeps the manual's.
+    /// </summary>
+    protected virtual (Vector3 Middle, Vector3 Size)? ClickBox => null;
+
+    /// <summary>The invisible panel behind a held item, in the manual's own x, y and z.</summary>
+    protected virtual Vector3 ShieldSize => new(0.55f, 0.02f, 0.36f);
+
+    /// <summary>True to keep the manual's clipboard and paper, to put our own picture on.</summary>
+    protected virtual bool KeepsPaper => false;
 
     /// <summary>The cursor on screen, or null if there is none.</summary>
     protected Vector2? Cursor { get; private set; }
@@ -119,7 +144,60 @@ internal abstract class DeskItem
         }
     }
 
-    public virtual void PutBack() => _pickUp!.Release();
+    public virtual void PutBack()
+    {
+        ShowPointer(Pointer.Normal);
+        _pickUp!.Release();
+    }
+
+    /// <summary>Changes the cursor while it is over something on the held item.</summary>
+    public void ShowPointer(Pointer pointer)
+    {
+        // Esc puts an item down without telling us, so a put-down item always has the ordinary cursor.
+        if (!IsHeld && pointer != Pointer.Normal)
+        {
+            pointer = Pointer.Normal;
+        }
+
+        if (pointer == _pointer)
+        {
+            return;
+        }
+
+        _pointer = pointer;
+        Texture2D? picture = pointer switch
+        {
+            Pointer.Hand => _hand,
+            Pointer.DragUpDown => _upDown,
+            Pointer.Drag => _move,
+            _ => null,
+        };
+        foreach (InteractableRuntimeCursorOverride cursorOverride in _cursorOverrides)
+        {
+            if (cursorOverride == null)
+            {
+                continue;
+            }
+
+            if (picture == null)
+            {
+                cursorOverride.ClearAll();
+            }
+            else
+            {
+                // While the button is down the game asks for the grab picture, so both are set.
+                cursorOverride.SetHoverOverride(picture);
+                cursorOverride.SetGrabOverride(picture);
+            }
+        }
+
+        // The game only redraws the cursor when it moves to another object.
+        UnifiedCursorUI ui = UnityEngine.Object.FindFirstObjectByType<UnifiedCursorUI>();
+        if (ui != null)
+        {
+            ui.ForceRefreshVisual();
+        }
+    }
 
     /// <summary>Lays out what goes on the item and returns the part that stays behind when it is picked up.</summary>
     /// <param name="pageSpace">The item's own space: x right, y up and z away from the reader.</param>
@@ -212,7 +290,7 @@ internal abstract class DeskItem
 
         GameObject text = UnityEngine.Object.Instantiate(manual.transform.Find(TextName).gameObject);
         text.SetActive(false);
-        RemoveManualParts(item.transform);
+        RemoveManualParts(item.transform, KeepsPaper);
 
         // The manual lies in its own x and z, facing y. This is the way its text is turned.
         Transform page = Shapes.Child("Page space", item.transform);
@@ -226,13 +304,20 @@ internal abstract class DeskItem
 
         _pickUp = item.GetComponent<PickUpZoomTarget>();
         _pickUp.positionOffset = HeldPosition;
-        _pickUp.focusScaleMultiplier = Vector3.one;
+        _pickUp.focusScaleMultiplier = Vector3.one * HeldSize;
         _interactable = item.GetComponent<Interactable>();
-        BoxCollider collider = item.GetComponent<BoxCollider>();
-        (Vector3 middle, Vector3 size) = ClickBox;
-        // The page space's height runs along the item's -z, and its depth along -y.
-        collider.center = new Vector3(middle.x, -middle.z, -middle.y);
-        collider.size = new Vector3(size.x, size.z, size.y);
+        if (ClickBox is (Vector3 middle, Vector3 size))
+        {
+            BoxCollider collider = item.GetComponent<BoxCollider>();
+            // The page space's height runs along the item's -z, and its depth along -y.
+            collider.center = new Vector3(middle.x, -middle.z, -middle.y);
+            collider.size = new Vector3(size.x, size.z, size.y);
+        }
+
+        _cursorOverrides.Clear();
+        _pointer = Pointer.Normal;
+        _cursorOverrides.Add(item.AddComponent<InteractableRuntimeCursorOverride>());
+        FindCursorPictures();
 
         // The manual's click toggles it. These items decide for themselves what a click does.
         item.GetComponent<LookAtTarget>().onClickDown = new UnityEvent();
@@ -240,7 +325,8 @@ internal abstract class DeskItem
         if (shield != null)
         {
             shield.GetComponent<LookAtTarget>().onClickDown = new UnityEvent();
-            shield.localScale = new Vector3(0.55f, 0.02f, 0.36f);
+            shield.localScale = ShieldSize;
+            _cursorOverrides.Add(shield.gameObject.AddComponent<InteractableRuntimeCursorOverride>());
             shield.gameObject.SetActive(false);
         }
 
@@ -295,12 +381,33 @@ internal abstract class DeskItem
         return fallback;
     }
 
-    private static void RemoveManualParts(Transform item)
+    // The pictures the game's own controls use.
+    private void FindCursorPictures()
+    {
+        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<Texture2D>()))
+        {
+            switch (found.name)
+            {
+                case "openhand":
+                    _hand = found.Cast<Texture2D>();
+                    break;
+                case "ns-resize":
+                    _upDown = found.Cast<Texture2D>();
+                    break;
+                case "dnd-move":
+                    _move = found.Cast<Texture2D>();
+                    break;
+            }
+        }
+    }
+
+    private static void RemoveManualParts(Transform item, bool keepsPaper)
     {
         for (int index = item.childCount - 1; index >= 0; index--)
         {
             GameObject child = item.GetChild(index).gameObject;
-            if (child.name is not ("Close Collider" or "SFX_clipboard_zoom"))
+            bool isPaper = keepsPaper && child.name is "ClipBoard" or "Paper mesh";
+            if (!isPaper && child.name is not ("Close Collider" or "SFX_clipboard_zoom"))
             {
                 UnityEngine.Object.DestroyImmediate(child);
             }

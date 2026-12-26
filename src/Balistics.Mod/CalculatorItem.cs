@@ -9,8 +9,8 @@ using UnityEngine.InputSystem;
 namespace Balistics.Mod;
 
 /// <summary>
-/// The crank calculator on its shelf by the artillery computer, with the card it fills in. Levers are dragged or
-/// scrolled, the crank is circled, and a click on the result prints the card.
+/// The crank calculator on its shelf by the artillery computer, with the card it fills in. Levers and the carriage
+/// key are dragged, the crank is circled or clicked, and a click on the result prints the card.
 /// </summary>
 internal sealed class CalculatorItem : DeskItem
 {
@@ -39,7 +39,10 @@ internal sealed class CalculatorItem : DeskItem
     private CardModel? _cardModel;
     private StudioEventEmitter? _clunk;
     private StudioEventEmitter? _roll;
+    private readonly ScrollGate _scrolls = new();
     private Drag? _drag;
+    // Where the carriage is while its key is being dragged, between places.
+    private float _draggedCarriage;
     private float _shownCarriage;
     private float _shownCrank;
     private int _crankTurns;
@@ -59,12 +62,16 @@ internal sealed class CalculatorItem : DeskItem
 
     protected override Vector3 HeldPosition => new(0.055f, -0.055f, 0.44f);
 
-    protected override (Vector3 Middle, Vector3 Size) ClickBox => (new Vector3(0, 0.07f, -0.02f), new Vector3(0.42f, 0.16f, 0.20f));
+    protected override (Vector3 Middle, Vector3 Size)? ClickBox => (new Vector3(0, 0.07f, -0.02f), new Vector3(0.42f, 0.16f, 0.20f));
+
+    // Wide enough to lie behind the card too, so that the cursor changes over it.
+    protected override Vector3 ShieldSize => new(0.95f, 0.02f, 0.7f);
 
     private enum DragKind
     {
         Lever,
         Crank,
+        ShiftKey,
         RangeWheel,
         BearingWheel,
         Note,
@@ -167,13 +174,14 @@ internal sealed class CalculatorItem : DeskItem
         if (!IsHeld || IsMoving || Cursor == null)
         {
             _drag = null;
+            ShowPointer(Pointer.Normal);
             return;
         }
 
         Vector2 screen = Cursor.Value;
         Mouse mouse = Mouse.current;
         float scrolled = mouse == null ? 0 : mouse.scroll.ReadValue().y;
-        if (scrolled != 0 && _drag == null)
+        if (scrolled != 0 && _drag == null && _scrolls.Starts(Time.unscaledTime))
         {
             Scroll(screen, Math.Sign(scrolled));
         }
@@ -193,6 +201,35 @@ internal sealed class CalculatorItem : DeskItem
         {
             Release(screen);
         }
+
+        ShowPointer(PointerAt(screen));
+    }
+
+    /// <summary>A hand over what can be worked, and arrows while it is being dragged.</summary>
+    public Pointer PointerAt(Vector2 screen)
+    {
+        if (_drag != null)
+        {
+            return _drag.Kind is DragKind.Lever or DragKind.RangeWheel or DragKind.BearingWheel
+                ? Pointer.DragUpDown
+                : Pointer.Drag;
+        }
+
+        CardHit onCard = CardAt(screen);
+        if (onCard.Spot != CardSpot.Outside)
+        {
+            return onCard.Spot == CardSpot.Card ? Pointer.Normal : Pointer.Hand;
+        }
+
+        string? note = NoteAt(screen);
+        if (note != null)
+        {
+            return note.Length > 0 ? Pointer.Hand : Pointer.Normal;
+        }
+
+        return ControlAt(screen).Control is CalculatorControl.None or CalculatorControl.Body
+            ? Pointer.Normal
+            : Pointer.Hand;
     }
 
     /// <summary>The mouse button went down here.</summary>
@@ -230,8 +267,8 @@ internal sealed class CalculatorItem : DeskItem
                 _drag = new Drag { Kind = DragKind.Crank, Start = screen, Angle = AngleAroundCrank(screen) };
                 break;
             case CalculatorControl.ShiftKey:
-                _machine.ShiftCarriage(1);
-                Play(_clunk);
+                _draggedCarriage = _machine.Carriage;
+                _drag = new Drag { Kind = DragKind.ShiftKey, Index = _machine.Carriage, Start = screen };
                 break;
             case CalculatorControl.ClearTurns:
                 Clear(0);
@@ -265,6 +302,9 @@ internal sealed class CalculatorItem : DeskItem
             case DragKind.Crank:
                 Circle(_drag, screen);
                 break;
+            case DragKind.ShiftKey:
+                SlideCarriage(_drag, screen);
+                break;
             case DragKind.RangeWheel:
             case DragKind.BearingWheel:
                 // Dragging up turns the wheel up, one digit for every fiftieth of the screen.
@@ -292,6 +332,12 @@ internal sealed class CalculatorItem : DeskItem
         bool isClick = drag.Travelled < ClickPixels * Screen.height / 1964f;
         switch (drag.Kind)
         {
+            // A click moves the carriage on one place, and round to the start from the last. A drag has already
+            // chosen the place, so the carriage only has to settle into it.
+            case DragKind.ShiftKey when isClick:
+                _machine.ShiftCarriage(1);
+                Play(_clunk);
+                break;
             case DragKind.Crank when isClick:
                 Turn(1);
                 break;
@@ -419,11 +465,25 @@ internal sealed class CalculatorItem : DeskItem
         Log.Msg($"Printed your card: {_card.ShellText}, charge {_card.ChargeText}, {_card.ElevationText} degrees.");
     }
 
+    private void SlideCarriage(Drag drag, Vector2 screen)
+    {
+        float width = ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, 1)).x -
+            ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, 0)).x;
+        _draggedCarriage = (float)CalculatorLayout.DraggedCarriage(drag.Index, screen.x - drag.Start.x, width);
+
+        int nearest = Mathf.RoundToInt(_draggedCarriage);
+        if (nearest != _machine.Carriage)
+        {
+            _machine.MoveCarriageTo(nearest);
+            Play(_clunk);
+        }
+    }
+
     private void Circle(Drag drag, Vector2 screen)
     {
         float angle = AngleAroundCrank(screen);
-        // Clockwise on screen goes forwards.
-        drag.Part -= Mathf.DeltaAngle(drag.Angle, angle) / 360;
+        float radius = (screen - CrankHubOnScreen).magnitude / Screen.height;
+        drag.Part += (float)CrankGesture.Turns(drag.Angle, angle, radius);
         drag.Angle = angle;
         while (drag.Part >= 1)
         {
@@ -617,8 +677,11 @@ internal sealed class CalculatorItem : DeskItem
             _model.SetTurnDial(place, _shownTurns[place]);
         }
 
-        // The carriage moves the short way, except from the last place back to the first.
-        _shownCarriage = Mathf.MoveTowards(_shownCarriage, _machine.Carriage, CarriagePlacesPerSecond * seconds);
+        // While its key is held the carriage follows the cursor, and let go it slides into the nearest place.
+        bool isSliding = _drag != null && _drag.Kind == DragKind.ShiftKey;
+        _shownCarriage = isSliding
+            ? _draggedCarriage
+            : Mathf.MoveTowards(_shownCarriage, _machine.Carriage, CarriagePlacesPerSecond * seconds);
         _model.SetCarriage(_shownCarriage);
 
         bool isCircling = _drag != null && _drag.Kind == DragKind.Crank;

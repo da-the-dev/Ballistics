@@ -3,7 +3,7 @@ using MelonLoader;
 using MelonLoader.Preferences;
 using UnityEngine.InputSystem;
 
-[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.3.0", "Balistics contributors")]
+[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.4.0", "Balistics contributors")]
 // The names MelonLoader prints in Latest.log: developer first, then game.
 [assembly: MelonGame("Iron Nest", "Iron Nest Heavy Turret Simulator")]
 // The patches are applied by hand, after checking for a mod that patches the same methods.
@@ -24,6 +24,8 @@ public sealed class BalisticsMelon : MelonMod
     private readonly HandCard _card = new();
     private NotebookItem? _notebook;
     private CalculatorItem? _calculator;
+    private GuideItem? _guide;
+    private Station? _station;
     private string _cardMission = "";
     private WeatherPrinter? _weather;
     private Conditions? _printedWeather;
@@ -105,11 +107,13 @@ public sealed class BalisticsMelon : MelonMod
         GameState.Log = LoggerInstance;
         _notebook = new NotebookItem(LoggerInstance, _card);
         _calculator = new CalculatorItem(LoggerInstance, _card);
+        _guide = new GuideItem(LoggerInstance);
+        _station = new Station(LoggerInstance);
         _weather = new WeatherPrinter(LoggerInstance);
         GameState.Weather = _weather;
         ApplySettings();
 #if SELFTEST
-        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card);
+        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card, _guide, _station);
 #endif
         LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Mode: {_mode!.Value}. Air effect: {GameState.AirEffect}. Notebook: {_tableKey!.Value}.");
     }
@@ -152,6 +156,8 @@ public sealed class BalisticsMelon : MelonMod
 #endif
         _notebook!.Update(isAvailable, keyPressed);
         _calculator!.Update(isAvailable);
+        _guide!.Update(isAvailable);
+        _station!.Update(isAvailable);
     }
 
     private void ApplySettings()

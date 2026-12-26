@@ -57,6 +57,9 @@ public sealed class CrankMachine
 
     public void ShiftCarriage(int places) => Carriage = (int)Wrap(Carriage + places, CarriagePlaces);
 
+    /// <summary>Puts the carriage at a place, stopping at the ends of its travel.</summary>
+    public void MoveCarriageTo(int place) => Carriage = Math.Clamp(place, 0, CarriagePlaces - 1);
+
     public void ClearResult() => Result = 0;
 
     public void ClearTurns() => Turns = 0;
