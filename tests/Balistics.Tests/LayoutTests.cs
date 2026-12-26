@@ -4,6 +4,9 @@ namespace Balistics.Tests;
 
 public class LayoutTests
 {
+    // From a lever's pointer to the right edge of its digit, measured from the middle of the digit.
+    private static readonly double[] AcrossAColumn = { -0.019, -0.012, -0.005, 0, 0.004 };
+
     // Roughly where the eye is when the machine is held: in front and a little above.
     private static readonly Point3 Eye = new(-0.04, 0.33, -0.40);
 
@@ -21,6 +24,29 @@ public class LayoutTests
             for (int digit = 0; digit <= 9; digit++)
             {
                 Assert.Equal(new CalculatorHit(CalculatorControl.Lever, lever), Aim(CalculatorLayout.LeverDigit(lever, digit)));
+            }
+        }
+    }
+
+    // Seen from where the game holds it, off to the left, which is where clicks used to land on the next lever.
+    [Fact]
+    public void A_pointer_and_its_digit_belong_to_their_lever()
+    {
+        Point3 eye = new(-0.025, 0.264, -0.307);
+        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        {
+            for (int digit = 0; digit <= 9; digit++)
+            {
+                Point3 printed = CalculatorLayout.LeverDigit(lever, digit);
+                foreach (double across in AcrossAColumn)
+                {
+                    Point3 target = printed with { X = printed.X + across };
+                    Point3 direction = new(target.X - eye.X, target.Y - eye.Y, target.Z - eye.Z);
+
+                    CalculatorHit hit = CalculatorLayout.Hit(eye, direction, 2);
+
+                    Assert.Equal(new CalculatorHit(CalculatorControl.Lever, lever), hit);
+                }
             }
         }
     }

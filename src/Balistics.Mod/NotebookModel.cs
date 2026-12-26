@@ -197,8 +197,8 @@ internal sealed class NotebookModel
         shapes.Box("Front", place, Brass, new Vector3(-side, -0.225f, -0.034f), new Vector3(side, -0.15f, -0.030f));
         shapes.Box("Left side", place, Brass, new Vector3(-side - 0.002f, -0.225f, -0.034f), new Vector3(-side, -0.06f, 0.013f));
         shapes.Box("Right side", place, Brass, new Vector3(side, -0.225f, -0.034f), new Vector3(side + 0.002f, -0.06f, 0.013f));
-        shapes.Box("Upper arm", place, Brass, new Vector3(-side - 0.1f, -0.098f, 0.008f), new Vector3(-side, -0.082f, 0.014f));
-        shapes.Box("Lower arm", place, Brass, new Vector3(-side - 0.1f, -0.198f, 0.008f), new Vector3(-side, -0.182f, 0.014f));
+        // Back to the desk's board.
+        shapes.Box("Spacer", place, Brass, new Vector3(-0.04f, -0.2f, 0.013f), new Vector3(0.04f, -0.08f, 0.046f));
         return holder;
     }
 

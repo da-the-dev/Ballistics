@@ -42,6 +42,10 @@ public static class CalculatorLayout
 
     private const double LeverDigitOffset = 0.0098;
 
+    // A lever's column runs from the tip of its pointer to the far side of its digit.
+    private const double ColumnLeft = -0.0105;
+    private const double ColumnRight = 0.016;
+
     public const double DialHeight = 0.0316;
     public const double DialDepth = -0.0755;
     public const double DialRadius = 0.0205;
@@ -107,7 +111,7 @@ public static class CalculatorLayout
 
         if (nearest.Control == CalculatorControl.None)
         {
-            nearest = Nearest(origin, direction, HousingBoxes());
+            nearest = LeverOrCrank(origin, direction);
         }
 
         if (nearest.Control != CalculatorControl.None)
@@ -141,23 +145,61 @@ public static class CalculatorLayout
         return nearest;
     }
 
-    private static IEnumerable<(CalculatorControl, int, Point3, Point3)> HousingBoxes()
+    private static CalculatorHit LeverOrCrank(Point3 origin, Point3 direction)
     {
-        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        // The crank's box reaches as far as its handle does, which goes right round.
+        double? crank = Entry(
+            origin,
+            direction,
+            new Point3(HousingRight + 0.008, DrumHeight - 0.09, -0.082),
+            new Point3(HousingRight + 0.085, DrumHeight + 0.09, 0.082));
+        (int Lever, double Distance)? lever = LeverOnDrum(origin, direction);
+        if (lever != null && !(crank < lever.Value.Distance))
         {
-            double x = LeverX(lever);
-            yield return (
-                CalculatorControl.Lever,
-                lever,
-                new Point3(x - 0.012, 0.075, -(DrumRadius + 0.020)),
-                new Point3(x + 0.0144, 0.153, -0.02));
+            return new CalculatorHit(CalculatorControl.Lever, lever.Value.Lever);
         }
 
-        yield return (
-            CalculatorControl.Crank,
-            -1,
-            new Point3(HousingRight + 0.008, DrumHeight - 0.09, -0.095),
-            new Point3(HousingRight + 0.085, DrumHeight + 0.09, 0.095));
+        return new CalculatorHit(crank == null ? CalculatorControl.None : CalculatorControl.Crank, -1);
+    }
+
+    // The levers are found where the look meets the drum they are drawn on. A box standing in front of the drum would
+    // be seen shifted against it, and a click would land on the next lever.
+    private static (int Lever, double Distance)? LeverOnDrum(Point3 origin, Point3 direction)
+    {
+        const double radius = DrumRadius + 0.001;
+        double height = origin.Y - DrumHeight;
+        double a = (direction.Y * direction.Y) + (direction.Z * direction.Z);
+        double b = 2 * ((height * direction.Y) + (origin.Z * direction.Z));
+        double c = (height * height) + (origin.Z * origin.Z) - (radius * radius);
+        double discriminant = (b * b) - (4 * a * c);
+        if (a <= 0 || discriminant < 0)
+        {
+            return null;
+        }
+
+        double distance = (-b - Math.Sqrt(discriminant)) / (2 * a);
+        if (distance <= 0)
+        {
+            return null;
+        }
+
+        double angle = Math.Atan2(height + (distance * direction.Y), -(origin.Z + (distance * direction.Z))) * 180 / Math.PI;
+        if (angle > LeverZeroAngle + 9 || angle < LeverAngle(9) - 8)
+        {
+            return null;
+        }
+
+        double x = origin.X + (distance * direction.X);
+        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        {
+            double across = x - LeverX(lever);
+            if (across >= ColumnLeft && across < ColumnRight)
+            {
+                return (lever, distance);
+            }
+        }
+
+        return null;
     }
 
     // Thin boxes, so that a look past them at something else isn't caught.

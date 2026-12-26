@@ -343,6 +343,8 @@ internal sealed class NotebookItem : DeskItem
 
     private void StartTurn(int to, bool isDragged)
     {
+        // A press that turned into this showed a frame around a line of the page now leaving.
+        _model!.HideSelection();
         int from = _book.Spread;
         bool isForward = to > from;
         _turn = new Turn

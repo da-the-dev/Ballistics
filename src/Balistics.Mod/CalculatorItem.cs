@@ -131,7 +131,8 @@ internal sealed class CalculatorItem : DeskItem
         _cardModel.Root.gameObject.SetActive(false);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
         _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
-        return CalculatorModel.BuildShelf(stand, shapes);
+        // The calculator's stand is the whole desk, which carries the book and the guide too.
+        return GunneryDesk.Build(stand, RestingPlace, shapes);
     }
 
     protected override void OnBuilt()
@@ -141,7 +142,7 @@ internal sealed class CalculatorItem : DeskItem
         _crankTurns = 0;
         _shownCrank = 0;
         Settle();
-        Log.Msg("The crank calculator is on its shelf, under the firing tables.");
+        Log.Msg("The crank calculator is on the gunnery desk, to the right of the artillery computer.");
     }
 
     // The game's own sounds, played from where our machine is.

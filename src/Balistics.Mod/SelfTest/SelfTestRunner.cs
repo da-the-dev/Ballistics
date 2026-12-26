@@ -73,6 +73,7 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.5f, WorkTheSum));
         _steps.Enqueue((2.5f, () => Screenshot("calculator")));
         _steps.Enqueue((0.5f, CheckPrintedCard));
+        _steps.Enqueue((0.1f, ClickThePointers));
         _steps.Enqueue((0.1f, CircleTheCrank));
         _steps.Enqueue((0.1f, DragTheKey));
         _steps.Enqueue((0.5f, CheckPointers));
@@ -89,9 +90,15 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, PrintWeather));
         _steps.Enqueue((1, LookAtDesk));
         _steps.Enqueue((1, () => Screenshot("rest")));
+        // Its camera draws over the game's, so it must not outlive its one picture.
+        _steps.Enqueue((0.5f, () => UnityEngine.Object.Destroy(GameObject.Find("Desk camera"))));
         _steps.Enqueue((13, CheckWeather));
         _steps.Enqueue((0.5f, UseStation));
-        _steps.Enqueue((2.5f, () => Screenshot("station-live")));
+        _steps.Enqueue((0.2f, CheckTheCameraGlides));
+        _steps.Enqueue((2.5f, CheckWhereTheCameraEnds));
+        _steps.Enqueue((0.1f, () => Screenshot("station-live")));
+        _steps.Enqueue((0.5f, LookAtTheDesk));
+        _steps.Enqueue((1, () => Screenshot("desk")));
         _steps.Enqueue((1, () => _log.Msg($"SELFTEST finished with {_failures} failures.")));
         _steps.Enqueue((1, Application.Quit));
     }
@@ -362,7 +369,7 @@ internal sealed class SelfTestRunner
     private void LookFromStation()
     {
         CameraZoneTrigger? trigger = _station.Trigger;
-        Check("The station is built", trigger != null && trigger.zoneCamera != null && trigger.zoneCamera.name == "Balistics station camera");
+        Check("The station is built", trigger != null && trigger.zoneCamera != null && trigger.zoneCamera.name == "Zone Camera" && trigger.zoneCamera.transform.parent.name == "Balistics station");
         Camera camera = new GameObject("Station view").AddComponent<Camera>();
         camera.CopyFrom(Camera.main);
         camera.depth = 101;
@@ -378,6 +385,58 @@ internal sealed class SelfTestRunner
         CameraZoneTrigger trigger = _station.Trigger!;
         trigger.ForceActivateImmediate();
         Check($"The station switches on: {trigger.consoleActive}", trigger.consoleActive);
+    }
+
+    private void CheckTheCameraGlides()
+    {
+        float away = Vector3.Distance(Camera.main.transform.position, Station.ViewFrom);
+        Check($"The camera is still on its way: {away:0.00} m to go", away > 0.02f);
+    }
+
+    private void CheckWhereTheCameraEnds()
+    {
+        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<CameraZoneTrigger>()))
+        {
+            CameraZoneTrigger zone = found.Cast<CameraZoneTrigger>();
+            if (zone.zoneCamera != null && zone.zoneCamera.activeInHierarchy)
+            {
+                _log.Msg($"SELFTEST info: zone under '{zone.transform.parent.name}' is showing '{zone.zoneCamera.name}' at {zone.zoneCamera.transform.position}, active {zone.consoleActive}.");
+            }
+        }
+
+        _log.Msg($"SELFTEST info: the view is at {Camera.main.transform.position}, looking {Camera.main.transform.forward}.");
+        float away = Vector3.Distance(Camera.main.transform.position, Station.ViewFrom);
+        Check($"The view ends at the station: {away:0.00} m off", away < 0.05f);
+    }
+
+    // From where the player walks up to it.
+    private void LookAtTheDesk()
+    {
+        Camera camera = new GameObject("Desk view").AddComponent<Camera>();
+        camera.CopyFrom(Camera.main);
+        camera.depth = 102;
+        camera.fieldOfView = 60;
+        camera.transform.position = new Vector3(-2.05f, 0.12f, -14.85f);
+        camera.transform.LookAt(new Vector3(-3.72f, -0.62f, -16.02f));
+    }
+
+    // A click on each lever's pointer sets that lever and no other.
+    private void ClickThePointers()
+    {
+        int right = 0;
+        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        {
+            _calculator.Machine.SetLever(lever, 0);
+        }
+
+        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        {
+            Point3 pointer = CalculatorLayout.LeverDigit(lever, 4);
+            ClickAt(pointer with { X = pointer.X - 0.0135 });
+            right += _calculator.Machine.Lever(lever) == 4 ? 1 : 0;
+        }
+
+        Check($"A click on a pointer works its own lever: {right} of 6", right == CrankMachine.LeverCount);
     }
 
     // A drag in a circle around the crank's hub, clockwise and then back.

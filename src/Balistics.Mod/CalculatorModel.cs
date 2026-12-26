@@ -102,22 +102,6 @@ internal sealed class CalculatorModel
     /// <param name="wing">0 clears the turn counter and 1 the result.</param>
     public void SetWing(int wing, float turns) => _wings[wing].localRotation = Quaternion.Euler(turns * 360, 0, 0);
 
-    /// <summary>The shelf it lives on. It stays behind when the machine is picked up.</summary>
-    public static GameObject BuildShelf(Transform parent, Shapes shapes)
-    {
-        GameObject shelf = Shapes.Child("Balistics calculator shelf", parent).gameObject;
-        Transform place = shelf.transform;
-        shapes.Box("Top", place, Nickel, new Vector3(-0.27f, -0.024f, -0.12f), new Vector3(0.25f, -0.012f, 0.09f));
-        shapes.Box("Lip", place, Nickel, new Vector3(-0.27f, -0.024f, -0.12f), new Vector3(0.25f, 0.004f, -0.116f));
-        foreach (float x in new[] { -0.20f, 0.18f })
-        {
-            shapes.Box("Bracket", place, Nickel, new Vector3(x - 0.008f, -0.14f, 0.078f), new Vector3(x + 0.008f, -0.024f, 0.09f));
-        }
-
-        shapes.Box("Arm", place, Brass, new Vector3(-0.37f, -0.022f, 0.07f), new Vector3(-0.27f, -0.014f, 0.08f));
-        return shelf;
-    }
-
     private static List<Vector2> Arc(float height, float radius, float fromDegrees, float toDegrees, int steps)
     {
         List<Vector2> points = new();

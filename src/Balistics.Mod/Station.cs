@@ -18,7 +18,7 @@ internal sealed class Station
     // Where the view is from and what it looks at, and the floor you stand on to use it. The computer's own station
     // ends just to the left, and only the multiplayer card desk would be in the way on the right.
     private static readonly Vector3 CameraPlace = new(-2.66f, 0.04f, -15.90f);
-    private static readonly Vector3 CameraTarget = new(-3.62f, -0.27f, -15.90f);
+    private static readonly Vector3 CameraTarget = new(-3.62f, -0.17f, -15.90f);
     private static readonly Vector3 StandingPlace = new(-3.14f, -1.06f, -15.66f);
     private static readonly Vector3 StandingSize = new(0.9f, 2.2f, 0.95f);
 
@@ -78,7 +78,8 @@ internal sealed class Station
         station.transform.SetParent(computer.transform.parent, false);
 
         GameObject camera = UnityEngine.Object.Instantiate(computer.zoneCamera, station.transform, false);
-        camera.name = "Balistics station camera";
+        // The game eases into and out of a camera of this name, and cuts to any other.
+        camera.name = "Zone Camera";
         camera.transform.position = CameraPlace;
         camera.transform.rotation = Quaternion.LookRotation(CameraTarget - CameraPlace, Vector3.up);
 

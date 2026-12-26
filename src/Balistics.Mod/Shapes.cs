@@ -175,6 +175,56 @@ internal sealed class Shapes
         }
     }
 
+    /// <summary>A round bar from one point to another.</summary>
+    public GameObject Rod(string name, Transform parent, Color color, Vector3 from, Vector3 to, float radius)
+    {
+        Vector3 along = to - from;
+        GameObject rod = Cylinder(name, parent, color, 0, along.magnitude, radius);
+        rod.transform.localPosition = from;
+        rod.transform.localRotation = Quaternion.FromToRotation(Vector3.right, along.normalized);
+        return rod;
+    }
+
+    /// <summary>A hollow cone opening downwards, such as a lamp shade, stretched sideways by a factor.</summary>
+    public GameObject Cone(
+        string name, Transform parent, Color color, Vector3 top, float topRadius, float bottomRadius, float height, float stretch)
+    {
+        List<Vector3> points = new();
+        List<int> triangles = new();
+        for (int side = 0; side < Sides; side++)
+        {
+            float here = Mathf.PI * 2 * side / Sides;
+            float next = Mathf.PI * 2 * (side + 1) / Sides;
+            AddFace(
+                points,
+                triangles,
+                new[]
+                {
+                    Ring(top, topRadius, here, 0, stretch),
+                    Ring(top, topRadius, next, 0, stretch),
+                    Ring(top, bottomRadius, next, height, stretch),
+                    Ring(top, bottomRadius, here, height, stretch),
+                });
+        }
+
+        return Solid(name, parent, color, points, triangles);
+    }
+
+    /// <summary>Makes a shape give off its own light.</summary>
+    public static void MakeGlow(GameObject shape, Color color)
+    {
+        MeshRenderer renderer = shape.GetComponent<MeshRenderer>();
+        Material glow = new(renderer.sharedMaterial) { name = "Balistics paint" };
+        glow.EnableKeyword("_EMISSION");
+        glow.SetColor("_EmissionColor", color * 2);
+        renderer.sharedMaterial = glow;
+    }
+
+    private static Vector3 Ring(Vector3 top, float radius, float angle, float drop, float stretch)
+    {
+        return top + new Vector3(radius * Mathf.Cos(angle) * stretch, -drop, radius * Mathf.Sin(angle));
+    }
+
     /// <summary>
     /// A label with no box around it. Its middle goes where it is placed, or its left edge if it is written from the
     /// left.

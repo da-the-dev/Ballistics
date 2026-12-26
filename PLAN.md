@@ -92,7 +92,8 @@ a book by the artillery computer that is also written to a text file for printin
 A crank calculator and a hand-written fire mission card. The book writes a table row on the card, the clipboard or the
 card's wheels give range and bearing, the machine finds the elevation between rows, and the game's printer turns the
 card into one of its own. The design was agreed on a Blender model (`../design/calculator-review.blend`). A gunnery
-guide drawn in the manuals' style explains it, and a station like the game's consoles holds the view on all three.
+guide drawn in the manuals' style explains it. All three are on a desk of their own, with a station like the game's
+consoles that holds the view on it.
 
 Agreed next, in order:
 
@@ -126,7 +127,7 @@ solution by default. Showing the high one is a later option.
 | M2 Solver | Done, covered by unit tests |
 | M3 Arc in the game | Patches checked by the self-test. **Not yet played in a mission** |
 | M4 Firing table | A notebook, checked by the self-test from the main menu. **Not yet used in a mission** |
-| M4b Hand calculator | Used in a skirmish: a shot laid by hand with a printed card. The station is **not yet walked to** |
+| M4b Hand calculator | Used in a skirmish: a shot laid by hand with a printed card. The desk is **not yet seen in a mission** |
 | M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
 | M6 Tuning | Per-shell mass and drag are estimates. **No campaign playthrough yet** |
 

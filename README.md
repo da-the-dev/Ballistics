@@ -22,7 +22,8 @@ The game has no weather, so in Full each mission has its own wind, the same ever
 Command gives it in its first orders, and the notebook shows it too. A mission with a broken computer
 is always calm.
 
-The firing table is a red book in a holder to the right of the artillery computer. It is there during missions.
+A gunnery desk stands to the right of the artillery computer. On it are the firing table, a red book in a brass holder,
+and the things for working by hand. It is there during missions.
 
 | To | Do this |
 |---|---|
@@ -41,7 +42,7 @@ for the wind by hand. Every page is also written to
 
 ### Working by hand
 
-A crank calculator sits on a shelf under the firing table book, with a fire mission card you fill in yourself. A
+A crank calculator sits on the desk under the firing table book, with a fire mission card you fill in yourself. A
 gunnery guide hangs to the right of the book: click it to hold it up, click the paper to turn it over, and click
 beside it to put it down.
 
