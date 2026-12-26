@@ -25,6 +25,7 @@ internal sealed class SelfTestRunner
     private readonly GuideItem _guide;
     private readonly Station _station;
     private readonly Queue<(float Seconds, Action Step)> _steps = new();
+    private GameObject? _probe;
     private int _failures;
     private float _nextStep = SecondsBeforeStart;
 
@@ -105,6 +106,13 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, () => Screenshot("station-live")));
         _steps.Enqueue((0.5f, LookAtTheDesk));
         _steps.Enqueue((1, () => Screenshot("desk")));
+        _steps.Enqueue((0.1f, LookAtTheLamp));
+        _steps.Enqueue((1, () => Screenshot("lamp")));
+        _steps.Enqueue((0.1f, ShowProbe));
+        _steps.Enqueue((1, () => Screenshot("probe-1")));
+        _steps.Enqueue((0.1f, MoveProbe));
+        _steps.Enqueue((1, () => Screenshot("probe-2")));
+        _steps.Enqueue((0.1f, CheckWhatWasBorrowed));
         _steps.Enqueue((1, () => _log.Msg($"SELFTEST finished with {_failures} failures.")));
         _steps.Enqueue((1, Application.Quit));
     }
@@ -447,6 +455,53 @@ internal sealed class SelfTestRunner
         camera.fieldOfView = 60;
         camera.transform.position = new Vector3(-2.05f, 0.12f, -14.85f);
         camera.transform.LookAt(new Vector3(-3.72f, -0.62f, -16.02f));
+    }
+
+    private void LookAtTheLamp()
+    {
+        Camera camera = new GameObject("Lamp view").AddComponent<Camera>();
+        camera.CopyFrom(Camera.main);
+        camera.depth = 103;
+        camera.fieldOfView = 50;
+        camera.transform.position = new Vector3(-2.7f, 0.75f, -15.25f);
+        camera.transform.LookAt(new Vector3(-3.6f, 0.05f, -15.92f));
+    }
+
+    // A checkerboard on the computer's enamel, seen before and after it moves. If the squares stay put while the cube
+    // moves, the game's shader paints from the world, and its textures would slide on anything picked up.
+    private void ShowProbe()
+    {
+        Texture2D squares = new(8, 8) { filterMode = FilterMode.Point };
+        for (int x = 0; x < 8; x++)
+        {
+            for (int y = 0; y < 8; y++)
+            {
+                squares.SetPixel(x, y, (x + y) % 2 == 0 ? Color.white : Color.red);
+            }
+        }
+
+        squares.Apply();
+        _probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        _probe.transform.position = new Vector3(-2.9f, -0.2f, -15.9f);
+        _probe.transform.localScale = Vector3.one * 0.3f;
+        Material enamel = new(GameProps.FindMaterial("Artistic black")!);
+        enamel.SetTexture("_TriplanarAlbedo", squares);
+        enamel.SetColor("_Color", Color.white);
+        _probe.GetComponent<MeshRenderer>().sharedMaterial = enamel;
+
+        Camera camera = new GameObject("Probe view").AddComponent<Camera>();
+        camera.CopyFrom(Camera.main);
+        camera.depth = 104;
+        camera.fieldOfView = 40;
+        camera.transform.position = new Vector3(-1.9f, 0.1f, -15.9f);
+        camera.transform.LookAt(_probe.transform.position);
+    }
+
+    private void MoveProbe() => _probe!.transform.position += new Vector3(0, 0.04f, 0.07f);
+
+    private void CheckWhatWasBorrowed()
+    {
+        Check($"Everything borrowed from the game was found {string.Join(", ", GameProps.Missing)}", GameProps.Missing.Count == 0);
     }
 
     // A click on each lever's pointer sets that lever and no other.

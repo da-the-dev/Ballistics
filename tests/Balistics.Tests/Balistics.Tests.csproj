@@ -16,6 +16,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- The models the mod embeds, so that the tests can hold them to Core's measurements. -->
+  <ItemGroup>
+    <None Include="../../src/Balistics.Mod/Models/bunker.bin" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Reference Core only. Balistics.Mod needs the running game. -->
   <ItemGroup>
     <ProjectReference Include="../../src/Balistics.Core/Balistics.Core.csproj" />

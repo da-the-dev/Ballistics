@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Balistics.Mod;
 
 /// <summary>
-/// The notebook's shapes, built in code from the model agreed in Blender. In its own space x points right, y up
-/// and z away from the reader, with the spine at x = 0.
+/// The notebook's shapes, built in code from the model agreed in Blender, with the game's leather and paper. In its own
+/// space x points right, y up and z away from the reader, with the spine at x = 0.
 /// </summary>
 internal sealed class NotebookModel
 {
@@ -21,7 +21,6 @@ internal sealed class NotebookModel
     private static readonly Color Cloth = new(0.36f, 0.12f, 0.10f);
     private static readonly Color Paper = new(0.80f, 0.75f, 0.64f);
     private static readonly Color PageEdge = new(0.70f, 0.64f, 0.52f);
-    private static readonly Color Brass = new(0.55f, 0.42f, 0.20f);
     private static readonly Color Gilt = new(0.85f, 0.70f, 0.40f);
     private static readonly Color TabPaper = new(0.72f, 0.62f, 0.42f);
     private static readonly Color TabCurrent = new(0.95f, 0.50f, 0.36f);
@@ -51,23 +50,26 @@ internal sealed class NotebookModel
 
         float half = Height / 2;
         float edge = half + CoverMargin;
-        Box("Back cover", _root, Cloth, new Vector3(-0.002f, -edge, 0), new Vector3(Width + CoverMargin, edge, 0.004f));
-        Box("Pages", _root, PageEdge, new Vector3(0, -half, -BlockThickness), new Vector3(Width, half, 0));
+        Material cloth = shapes.Leather(Cloth);
+        Material paper = shapes.Paper(Paper);
+        Box("Back cover", _root, cloth, new Vector3(-0.002f, -edge, 0), new Vector3(Width + CoverMargin, edge, 0.004f));
+        Material pageEdge = shapes.Paper(PageEdge, shade: 0.83f);
+        Box("Pages", _root, pageEdge, new Vector3(0, -half, -BlockThickness), new Vector3(Width, half, 0));
         Box(
             "Right page",
             _root,
-            Paper,
+            paper,
             new Vector3(0, -half, -BlockThickness - 0.0002f),
             new Vector3(Width - 0.0004f, half, -BlockThickness));
         _rightPage = Label("Right text", _root, Ink);
         _rightPage.transform.localPosition = new Vector3(0, 0, -BlockThickness - InkGap);
 
         _spine = Shapes.Child("Spine", _root);
-        Box("Spine", _spine, Cloth, new Vector3(-0.003f, -edge, -0.016f), new Vector3(0, edge, 0.004f));
+        Box("Spine", _spine, cloth, new Vector3(-0.003f, -edge, -0.016f), new Vector3(0, edge, 0.004f));
 
         _cover = Shapes.Child("Front cover", _root);
-        Box("Front cover", _cover, Cloth, new Vector3(-Width - CoverMargin, -edge, 0), new Vector3(0, edge, 0.004f));
-        Box("Left page", _cover, Paper, new Vector3(-Width, -half, -0.0006f), new Vector3(0, half, 0));
+        Box("Front cover", _cover, cloth, new Vector3(-Width - CoverMargin, -edge, 0), new Vector3(0, edge, 0.004f));
+        Box("Left page", _cover, paper, new Vector3(-Width, -half, -0.0006f), new Vector3(0, half, 0));
         _leftPage = Label("Left text", _cover, Ink);
         _leftPage.transform.localPosition = new Vector3(-Width, 0, -0.0006f - InkGap);
         CoverText("Title", "FIRING\nTABLES", 0.065f, 0.030f);
@@ -77,7 +79,7 @@ internal sealed class NotebookModel
         _leaf = Shapes.Child("Turning page", _root);
         _leafMesh = new Mesh();
         _leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = _leafMesh;
-        _leaf.gameObject.AddComponent<MeshRenderer>().sharedMaterial = _shapes.Paint(Paper);
+        _leaf.gameObject.AddComponent<MeshRenderer>().sharedMaterial = paper;
         BuildLeaf();
         _leafFront = Label("Front text", _leaf, Ink);
         _leafFront.transform.localPosition = new Vector3(0, 0, -InkGap);
@@ -190,15 +192,7 @@ internal sealed class NotebookModel
     public static GameObject BuildHolder(Transform parent, Shapes shapes)
     {
         GameObject holder = Shapes.Child("Balistics notebook holder", parent).gameObject;
-        const float side = (Width * 0.6f) + 0.022f;
-        Transform place = holder.transform;
-        shapes.Box("Back", place, Brass, new Vector3(-side, -0.215f, 0.007f), new Vector3(side, -0.06f, 0.013f));
-        shapes.Box("Bottom", place, Brass, new Vector3(-side, -0.225f, -0.034f), new Vector3(side, -0.205f, 0.013f));
-        shapes.Box("Front", place, Brass, new Vector3(-side, -0.225f, -0.034f), new Vector3(side, -0.15f, -0.030f));
-        shapes.Box("Left side", place, Brass, new Vector3(-side - 0.002f, -0.225f, -0.034f), new Vector3(-side, -0.06f, 0.013f));
-        shapes.Box("Right side", place, Brass, new Vector3(side, -0.225f, -0.034f), new Vector3(side + 0.002f, -0.06f, 0.013f));
-        // Back to the desk's board.
-        shapes.Box("Spacer", place, Brass, new Vector3(-0.04f, -0.2f, 0.013f), new Vector3(0.04f, -0.08f, 0.046f));
+        BunkerModels.Add("holder", "Holder", holder.transform, shapes);
         return holder;
     }
 
@@ -247,7 +241,7 @@ internal sealed class NotebookModel
         {
             foreach (float y in new[] { -edge, edge - size })
             {
-                Box("Corner", _cover, Brass, new Vector3(x - 0.0005f, y - 0.0005f, -0.0001f), new Vector3(x + size, y + size, 0.0052f));
+                Box("Corner", _cover, _shapes.Surface("brass"), new Vector3(x - 0.0005f, y - 0.0005f, -0.0001f), new Vector3(x + size, y + size, 0.0052f));
             }
         }
     }
@@ -327,6 +321,8 @@ internal sealed class NotebookModel
 
         _leafMesh.triangles = triangles.ToArray();
         _leafMesh.RecalculateNormals();
+        // Taken while the page is flat, so the paper doesn't stretch as it bends.
+        _leafMesh.uv = _leafMesh.vertices.Select(point => new Vector2(point.x / Width, (point.y / Height) + 0.5f)).ToArray();
     }
 
     private void BendLeaf(float bend)
@@ -348,8 +344,8 @@ internal sealed class NotebookModel
         _leafMesh.RecalculateBounds();
     }
 
-    private void Box(string name, Transform parent, Color color, Vector3 low, Vector3 high)
+    private void Box(string name, Transform parent, Material material, Vector3 low, Vector3 high)
     {
-        _shapes.Box(name, parent, color, low, high);
+        _shapes.Box(name, parent, material, low, high);
     }
 }

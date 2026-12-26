@@ -14,8 +14,6 @@ internal sealed class GuideItem : DeskItem
     // The paper glows with its own picture, so both the lit picture and the glowing one are swapped.
     private static readonly string[] PictureSlots = { "_BaseMap", "_MainTex", "_EmissionMap" };
 
-    private static readonly Color Brass = new(0.62f, 0.48f, 0.24f);
-
     private readonly Texture2D?[] _sheets = new Texture2D?[SheetCount];
     private Material? _paper;
     private Renderer? _face;
@@ -119,7 +117,7 @@ internal sealed class GuideItem : DeskItem
 
         // The peg it hangs on, from the desk's board.
         GameObject peg = Shapes.Child("Balistics guide peg", stand).gameObject;
-        shapes.Box("Peg", peg.transform, Brass, new Vector3(-0.012f, 0.17f, 0.006f), new Vector3(0.012f, 0.19f, 0.086f));
+        BunkerModels.Add("peg", "Peg", peg.transform, shapes);
         return peg;
     }
 

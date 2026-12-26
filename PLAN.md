@@ -96,6 +96,9 @@ card into one of its own. The design was agreed on a Blender model (`../design/c
 guide drawn in the manuals' style explains it. All three are on a desk of their own, with a station like the game's
 consoles that holds the view on it.
 
+The desk and calculator are modelled by `tools/models/build.py` and wear the game's own materials. The lamp, pencils,
+compass, coffee can and bolts are the game's, copied while it runs, so the mod carries none of the game's files.
+
 Agreed next, in order:
 
 1. **Jamming.** While a counter-battery timer runs, near misses bend levers. A hit the Nest survives breaks the

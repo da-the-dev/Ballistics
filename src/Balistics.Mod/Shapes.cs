@@ -17,9 +17,38 @@ internal sealed class Shapes
 
     private const int Sides = 36;
 
+    // The game's material for each surface of our models, and the flat colour that stands in if it is gone.
+    private static readonly Dictionary<string, (string Material, Color Plain)> GameSurfaces = new()
+    {
+        ["enamel"] = ("Artistic black", new Color(0.16f, 0.17f, 0.17f)),
+        ["paint"] = ("Artistic GrayLight", new Color(0.34f, 0.39f, 0.36f)),
+        ["brass"] = ("Artistic bronze", new Color(0.62f, 0.50f, 0.28f)),
+        ["steel"] = ("Artistic METALIC", new Color(0.56f, 0.56f, 0.53f)),
+        ["red"] = ("Artistic Interaction Red", new Color(0.68f, 0.24f, 0.18f)),
+        ["wood"] = ("Wood Tileing Tabletop", new Color(0.43f, 0.29f, 0.19f)),
+    };
+
+    // Surfaces of our own: colour, how metal and how smooth.
+    private static readonly Dictionary<string, (Color Colour, float Metal, float Smooth)> OwnSurfaces = new()
+    {
+        ["ink"] = (new Color(0.08f, 0.07f, 0.06f), 0, 0.15f),
+        ["ivory"] = (new Color(0.80f, 0.76f, 0.66f), 0, 0.3f),
+        ["ivory_dim"] = (new Color(0.55f, 0.52f, 0.46f), 0, 0.3f),
+        ["pointer"] = (new Color(1.00f, 0.80f, 0.34f), 0.6f, 0.65f),
+        ["pointer_red"] = (new Color(0.95f, 0.34f, 0.22f), 0.3f, 0.6f),
+    };
+
+    // Held close to the eye, the computer's glossy enamel glares over our lettering, so ours is a little duller.
+    private const float EnamelSmoothness = 0.5f;
+
+    // The books' leather is one picture with stitching and a stretched strip in it. This is a clean part of it.
+    private static readonly Vector2 CleanLeatherSize = new(0.38f, 0.46f);
+    private static readonly Vector2 CleanLeatherAt = new(0.02f, 0.02f);
+
     private readonly Material _surface;
     private readonly GameObject _textTemplate;
-    private readonly Dictionary<Color, Material> _paints = new();
+    private readonly Dictionary<(Color, float, float), Material> _paints = new();
+    private Material? _enamel;
 
     /// <param name="surface">A material from the game to copy.</param>
     /// <param name="textTemplate">One of the game's printed labels, for its font.</param>
@@ -51,9 +80,10 @@ internal sealed class Shapes
         return null;
     }
 
-    public Material Paint(Color color)
+    /// <summary>A flat colour.</summary>
+    public Material Paint(Color color, float metal = 0, float smooth = 0.15f)
     {
-        if (_paints.TryGetValue(color, out Material? paint) && paint != null)
+        if (_paints.TryGetValue((color, metal, smooth), out Material? paint) && paint != null)
         {
             return paint;
         }
@@ -65,14 +95,82 @@ internal sealed class Shapes
         }
 
         paint.SetColor("_BaseColor", color);
-        paint.SetFloat("_Metallic", 0);
-        paint.SetFloat("_Smoothness", 0.15f);
-        _paints[color] = paint;
+        paint.SetFloat("_Metallic", metal);
+        paint.SetFloat("_Smoothness", smooth);
+        _paints[(color, metal, smooth)] = paint;
         return paint;
+    }
+
+    /// <summary>The material for a surface of our models, by the name the model gives it.</summary>
+    public Material Surface(string name)
+    {
+        if (GameSurfaces.TryGetValue(name, out (string Material, Color Plain) borrowed))
+        {
+            Material? material = GameProps.FindMaterial(borrowed.Material);
+            if (material == null)
+            {
+                return Paint(borrowed.Plain);
+            }
+
+            return name == "enamel" ? Duller(material) : material;
+        }
+
+        (Color colour, float metal, float smooth) = OwnSurfaces[name];
+        return Paint(colour, metal, smooth);
+    }
+
+    /// <summary>The leather of the game's books, once over each face of a box.</summary>
+    public Material Leather(Color plain)
+    {
+        return Textured("Book Leather", new Color(1.55f, 1.25f, 1.2f), CleanLeatherSize, CleanLeatherAt, plain);
+    }
+
+    /// <summary>The game's old paper with its darker edges, once over each face of a box.</summary>
+    /// <param name="shade">Darkens it, for the edges of a stack of pages.</param>
+    public Material Paper(Color plain, float shade = 1)
+    {
+        // Chosen so that a sheet is on average the colour our flat paper was, which the small print was set for.
+        Color tint = new(0.903f * shade, 0.876f * shade, 0.806f * shade);
+        return Textured("Raw Paper", tint, Vector2.one, Vector2.zero, plain);
+    }
+
+    private Material Duller(Material source)
+    {
+        if (_enamel == null)
+        {
+            _enamel = new Material(source) { name = "Balistics paint" };
+            _enamel.SetFloat("_Smoothness", EnamelSmoothness);
+        }
+
+        return _enamel;
+    }
+
+    private Material Textured(string name, Color tint, Vector2 scale, Vector2 offset, Color plain)
+    {
+        Material? source = GameProps.FindMaterial(name);
+        if (source == null)
+        {
+            return Paint(plain);
+        }
+
+        Material material = new(source) { name = "Balistics paint" };
+        material.SetColor("_BaseColor", tint);
+        material.SetTextureScale("_BaseMap", scale);
+        material.SetTextureOffset("_BaseMap", offset);
+        return material;
     }
 
     public GameObject Box(string name, Transform parent, Color color, Vector3 low, Vector3 high)
     {
+        return Box(name, parent, Paint(color), low, high);
+    }
+
+    // It needs no instance, but it sits beside the Box above, and the two should be called the same way.
+#pragma warning disable CA1822
+    public GameObject Box(string name, Transform parent, Material material, Vector3 low, Vector3 high)
+#pragma warning restore CA1822
+    {
+        List<Vector2> uvs = new();
         List<Vector3> points = new();
         List<int> triangles = new();
         Vector3 middle = (low + high) / 2;
@@ -85,13 +183,21 @@ internal sealed class Shapes
             int first = points.Count;
             foreach ((float x, float y) in new[] { (-1f, -1f), (-1f, 1f), (1f, 1f), (1f, -1f) })
             {
-                points.Add(middle + Vector3.Scale(outward + (right * x) + (up * y), half));
+                Vector3 point = middle + Vector3.Scale(outward + (right * x) + (up * y), half);
+                points.Add(point);
+                // A picture lies once over each face, the right way up seen from outside.
+                uvs.Add(new Vector2((x + 1) / 2, (y + 1) / 2));
             }
 
             triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
         }
 
-        return Solid(name, parent, color, points, triangles);
+        GameObject box = Solid(name, parent, material, points, triangles);
+        Mesh mesh = box.GetComponent<MeshFilter>().sharedMesh;
+        mesh.uv = uvs.ToArray();
+        // For the grain of the leather.
+        mesh.RecalculateTangents();
+        return box;
     }
 
     /// <summary>A flat triangle facing the reader, between two depths, such as a pointer.</summary>
@@ -115,7 +221,7 @@ internal sealed class Shapes
                 new[] { new Vector3(here.x, here.y, near), new Vector3(next.x, next.y, near), new Vector3(next.x, next.y, far), new Vector3(here.x, here.y, far) });
         }
 
-        return Solid(name, parent, color, points, triangles);
+        return Solid(name, parent, Paint(color), points, triangles);
     }
 
     /// <summary>A cylinder lying left to right, from x0 to x1, around the given height and depth.</summary>
@@ -156,7 +262,7 @@ internal sealed class Shapes
             AddFace(points, triangles, outline.Select(corner => new Vector3(x, corner.x, corner.y)).ToArray());
         }
 
-        return Solid(name, parent, color, points, triangles);
+        return Solid(name, parent, Paint(color), points, triangles);
     }
 
     // Each side gets corners of its own. Shared ones would average the two sides' normals to nothing.
@@ -207,7 +313,7 @@ internal sealed class Shapes
                 });
         }
 
-        return Solid(name, parent, color, points, triangles);
+        return Solid(name, parent, Paint(color), points, triangles);
     }
 
     /// <summary>Makes a shape give off its own light.</summary>
@@ -278,15 +384,15 @@ internal sealed class Shapes
         return text;
     }
 
-    private GameObject Solid(
-        string name, Transform parent, Color color, List<Vector3> points, List<int> triangles)
+    private static GameObject Solid(
+        string name, Transform parent, Material material, List<Vector3> points, List<int> triangles)
     {
         GameObject solid = Child(name, parent).gameObject;
         Mesh mesh = new() { vertices = points.ToArray(), triangles = (Il2CppStructArray<int>)triangles.ToArray() };
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         solid.AddComponent<MeshFilter>().sharedMesh = mesh;
-        solid.AddComponent<MeshRenderer>().sharedMaterial = Paint(color);
+        solid.AddComponent<MeshRenderer>().sharedMaterial = material;
         return solid;
     }
 }

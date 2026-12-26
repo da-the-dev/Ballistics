@@ -132,7 +132,7 @@ internal sealed class CalculatorItem : DeskItem
         _clunk = CopySound("FMOD move hit limit", pageSpace);
         _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
         // The calculator's stand is the whole desk, which carries the book and the guide too.
-        return GunneryDesk.Build(stand, RestingPlace, shapes);
+        return GunneryDesk.Build(stand, shapes);
     }
 
     protected override void OnBuilt()

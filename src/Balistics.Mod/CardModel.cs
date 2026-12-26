@@ -8,7 +8,6 @@ namespace Balistics.Mod;
 internal sealed class CardModel
 {
     private static readonly Color Paper = new(0.80f, 0.75f, 0.63f);
-    private static readonly Color Brass = new(0.55f, 0.43f, 0.22f);
     private static readonly Color Window = new(0.86f, 0.83f, 0.74f);
     private static readonly Color Print = new(0.10f, 0.09f, 0.08f);
     private static readonly Color Pencil = new(0.10f, 0.13f, 0.34f);
@@ -33,7 +32,7 @@ internal sealed class CardModel
         shapes.Box(
             "Paper",
             Root,
-            Paper,
+            shapes.Paper(Paper),
             new Vector3(-half, (float)CardLayout.Bottom, 0),
             new Vector3(half, (float)CardLayout.Top, 0.0008f));
         TMP_FontAsset? handwriting = Shapes.FindFont("HandWritingbd SDF");
@@ -128,7 +127,7 @@ internal sealed class CardModel
     private TextMeshPro Wheel(Shapes shapes, float x, float y)
     {
         const float half = (float)CardLayout.WheelWidth / 2;
-        shapes.Box("Wheel", Root, Brass, new Vector3(x - half, y - half, -0.0016f), new Vector3(x + half, y + half, 0));
+        shapes.Box("Wheel", Root, shapes.Surface("brass"), new Vector3(x - half, y - half, -0.0016f), new Vector3(x + half, y + half, 0));
         shapes.Box(
             "Window",
             Root,

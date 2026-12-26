@@ -282,7 +282,8 @@ def carriage(m):
         for x in (-half - 0.0021, half + 0.0021):
             for up in (-0.0139, 0.0139):
                 m.dome(part, "steel", on_slope(x, up, 0.0028), (0, math.sin(tilt), -math.cos(tilt)), 0.0017)
-    m.dome(part, "brass", (UNITS_X - 3.5 * PITCH, 0.0262, -0.1045), (0, 0, -1), 0.0024, 0.0018)
+    # The decimal point of the result.
+    m.dome(part, "red", (UNITS_X - 3.5 * PITCH, 0.0262, -0.1045), (0, 0, -1), 0.0028, 0.0022)
 
 
 def shift_key(m):
@@ -431,10 +432,11 @@ def board(d):
 
 def nameplate(d):
     d.wbox("brass", BOARD - 0.002, BOARD + 0.006, TOP - 0.080, TOP - 0.022, -16.146, -15.854, 0.003)
-    d.wbox("enamel", BOARD + 0.004, BOARD + 0.0085, TOP - 0.074, TOP - 0.028, -16.139, -15.861, 0.0015)
+    d.wbox("ink", BOARD + 0.004, BOARD + 0.0085, TOP - 0.074, TOP - 0.028, -16.139, -15.861, 0.0015)
     for y in (TOP - 0.067, TOP - 0.035):
         for z in (-16.131, -15.869):
             d.wdome("brass", (BOARD + 0.0085, y, z), (1, 0, 0), 0.0036)
+    d.wmarker("nameplate", (BOARD + 0.0096, TOP - 0.051, -16.0))
 
 
 def top(d):
@@ -506,6 +508,7 @@ def lamp_mount(d):
     depth = CALCULATOR_AT[0] - BOARD
     d.prism("Desk", "paint", points, depth + 0.012, depth + 0.001, axis="z", bevel=0.002)
     d.wmarker("lamp", (BOARD, TOP + 0.078, LAMP_AT), size=0.62)
+    d.wmarker("light", (-3.42, TOP - 0.03, LAMP_AT))
 
 
 def pencil_can(d):
@@ -562,8 +565,9 @@ def peg():
     """The hook the guide's clipboard hangs on, in the guide's space."""
     m = Model("peg")
     m.lathe("Peg", "brass", (0, 0.182, 0.086), (0, 0, -1), [(0.022, 0), (0.022, 0.004), (0.013, 0.007), (0.0075, 0.01)], 20)
-    m.rod("Peg", "brass", (0, 0.182, 0.08), (0, 0.182, 0.006), 0.0065)
-    m.lathe("Peg", "brass", (0, 0.182, 0.008), (0, 0, -1), [(0.0065, 0), (0.0105, 0.004), (0.0095, 0.009), (0.004, 0.012)], 18)
+    m.rod("Peg", "brass", (0, 0.182, 0.08), (0, 0.182, 0.018), 0.0065)
+    # The end stays behind the clipboard's board.
+    m.lathe("Peg", "brass", (0, 0.182, 0.02), (0, 0, -1), [(0.0065, 0), (0.0105, 0.004), (0.0095, 0.009), (0.004, 0.012)], 18)
     for angle in (45, 135, 225, 315):
         a = math.radians(angle)
         m.screw("Peg", (0.016 * math.cos(a), 0.182 + 0.016 * math.sin(a), 0.082), (0, 0, -1), 0.0032)

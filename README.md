@@ -113,6 +113,14 @@ dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
 dotnet reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:coverage -reporttypes:"Html;TextSummary"
 ```
 
+The desk, the calculator, the book's holder and the guide's peg are modelled by a Blender script. After changing
+`tools/models/build.py`, export them again with the command below. The mod carries the exported file, and the tests
+read it.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/export.py
+```
+
 The tests cover `Balistics.Core` and run without the game. To check that the mod loads, deploy it, start the
 game and look for its startup line in `<GameDir>/MelonLoader/Latest.log`.
 
@@ -148,3 +156,5 @@ afterwards.
 | `src/Balistics.Mod` | Entry point, Harmony patches and Unity calls |
 | `src/Balistics.Mod/SelfTest` | Tests that run inside the game. Left out of normal builds |
 | `tests/Balistics.Tests` | xUnit tests for Core |
+| `tools/models` | The Blender script for the desk and calculator, and its exporter |
+| `tools/guide` | Draws the gunnery guide's sheets |
