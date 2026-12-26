@@ -83,8 +83,14 @@ public static class CalculatorLayout
     /// <summary>The nearest control along a ray from the reader's eye.</summary>
     public static CalculatorHit Hit(Point3 origin, Point3 direction, int carriage)
     {
-        // The carriage comes first: shifted right, it lies in front of the crank's box.
-        CalculatorHit nearest = Nearest(origin, direction, CarriageBoxes(carriage));
+        // Small things first. The wing nuts stick out past the windows, and the whole carriage, shifted right, lies in
+        // front of the crank's box.
+        CalculatorHit nearest = Nearest(origin, direction, KeyBoxes(carriage));
+        if (nearest.Control == CalculatorControl.None)
+        {
+            nearest = Nearest(origin, direction, WindowBoxes(carriage));
+        }
+
         if (nearest.Control == CalculatorControl.None)
         {
             nearest = Nearest(origin, direction, HousingBoxes());
@@ -140,25 +146,30 @@ public static class CalculatorLayout
             new Point3(HousingRight + 0.085, DrumHeight + 0.09, 0.095));
     }
 
-    private static IEnumerable<(CalculatorControl, int, Point3, Point3)> CarriageBoxes(int carriage)
+    // Thin boxes, so that a look past them at something else isn't caught.
+    private static IEnumerable<(CalculatorControl, int, Point3, Point3)> KeyBoxes(int carriage)
     {
         double moved = carriage * Pitch;
         yield return (
             CalculatorControl.ShiftKey,
             -1,
-            new Point3(CarriageLeft - 0.002 + moved, -0.004, -0.122),
-            new Point3(CarriageLeft + 0.026 + moved, 0.028, -0.098));
+            new Point3(CarriageLeft - 0.002 + moved, -0.004, -0.118),
+            new Point3(CarriageLeft + 0.026 + moved, 0.028, -0.108));
         yield return (
             CalculatorControl.ClearTurns,
             -1,
-            new Point3(CarriageLeft - 0.026 + moved, 0.012, -0.092),
-            new Point3(CarriageLeft - 0.004 + moved, 0.05, -0.056));
+            new Point3(CarriageLeft - 0.022 + moved, 0.012, -0.078),
+            new Point3(CarriageLeft - 0.006 + moved, 0.05, -0.070));
         yield return (
             CalculatorControl.ClearResult,
             -1,
-            new Point3(UnitsLeverX + 0.014 + moved, 0.012, -0.092),
-            new Point3(UnitsLeverX + 0.036 + moved, 0.05, -0.056));
-        // Thin, at the glass. A deeper box would catch a look past it at the wing nut behind its right end.
+            new Point3(UnitsLeverX + 0.016 + moved, 0.012, -0.078),
+            new Point3(UnitsLeverX + 0.034 + moved, 0.05, -0.070));
+    }
+
+    private static IEnumerable<(CalculatorControl, int, Point3, Point3)> WindowBoxes(int carriage)
+    {
+        double moved = carriage * Pitch;
         yield return (
             CalculatorControl.ResultWindow,
             -1,
