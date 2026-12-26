@@ -6,10 +6,10 @@ using UnityEngine;
 namespace Balistics.Mod;
 
 /// <summary>
-/// Has High Command report the wind over its teleprinter. It goes into the first orders of a mission. A message of its
-/// own follows if the orders came without it or the wind changes later.
+/// Has High Command report the mod's news over its teleprinter: the wind, and what the story has to say. It goes into
+/// the first orders of a mission. A message of its own follows if the orders came without it or the news changes later.
 /// </summary>
-internal sealed class WeatherPrinter
+internal sealed class OrdersPrinter
 {
     private const string Letterhead =
         "<i><b><smallcaps>High Command</smallcaps> to <smallcaps>Iron Nest:</smallcaps></b></i>";
@@ -20,25 +20,25 @@ internal sealed class WeatherPrinter
     private const float LongestWaitSeconds = 30;
 
     private readonly MelonLogger.Instance _log;
+    private readonly HashSet<string> _reported = new();
     private string _mission = "";
-    private string _reported = "";
     private float _missionStart;
 
-    public WeatherPrinter(MelonLogger.Instance log) => _log = log;
+    public OrdersPrinter(MelonLogger.Instance log) => _log = log;
 
     /// <summary>Call about once a second.</summary>
     public void Update(string mission)
     {
         StartMission(mission);
 
-        if (mission.Length == 0 || GameState.Mode != BallisticsMode.Full || !GameState.Active)
+        if (mission.Length == 0 || !GameState.Active)
         {
             return;
         }
 
-        string line = WeatherReport.WindLine(GameState.Conditions);
+        List<string> news = Unreported();
         float waited = Time.unscaledTime - _missionStart;
-        if (line == _reported || waited < SettleSeconds)
+        if (news.Count == 0 || waited < SettleSeconds)
         {
             return;
         }
@@ -55,22 +55,29 @@ internal sealed class WeatherPrinter
             return;
         }
 
-        // A resumed mission has the report on its paper already.
-        if (_reported.Length == 0 && paper.Contains(line, StringComparison.Ordinal))
+        // A resumed mission has its report on the paper already.
+        if (_reported.Count == 0)
         {
-            _reported = line;
+            foreach (string line in news.Where(line => paper.Contains(line, StringComparison.Ordinal)).ToList())
+            {
+                news.Remove(line);
+                _reported.Add(line);
+            }
+        }
+
+        if (news.Count == 0)
+        {
             return;
         }
 
-        Print(printer, line);
-        _reported = line;
-        _log.Msg($"High Command reports: {line}");
+        Print(printer, news);
+        Remember(news, "High Command reports");
     }
 
     /// <summary>Call with every message on its way to a printer.</summary>
     public void AddToOrders(Teleprinter printer, ref Il2CppSystem.Collections.Generic.IEnumerable<string> lines)
     {
-        if (GameState.Mode != BallisticsMode.Full || !GameState.Active || lines == null || printer != FindPrinter())
+        if (!GameState.Active || lines == null || printer != FindPrinter())
         {
             return;
         }
@@ -78,27 +85,49 @@ internal sealed class WeatherPrinter
         // The first orders can come before the regular look at which mission this is.
         GameState.Refresh(isUrgent: true);
         StartMission(GameState.Mission);
-        if (_mission.Length == 0 || _reported.Length > 0)
+        if (_mission.Length == 0 || _reported.Count > 0)
         {
             return;
         }
 
-        string line = WeatherReport.WindLine(GameState.Conditions);
+        List<string> news = Unreported();
         List<string> message = new();
         foreach (string part in new Il2CppSystem.Collections.Generic.List<string>(lines))
         {
             message.Add(part);
         }
 
-        IReadOnlyList<string>? changed = WeatherReport.AddToOrders(message, line);
+        IReadOnlyList<string>? changed = WeatherReport.AddToOrders(message, news);
         if (changed == null)
         {
             return;
         }
 
         lines = ToGameList(changed);
-        _reported = line;
-        _log.Msg($"High Command's orders include: {line}");
+        Remember(news, "High Command's orders include");
+    }
+
+    private List<string> Unreported()
+    {
+        List<string> news = new();
+        if (GameState.CurrentStory != null)
+        {
+            news.AddRange(GameState.CurrentStory.Orders);
+        }
+
+        if (GameState.Mode == BallisticsMode.Full)
+        {
+            news.Add(WeatherReport.WindLine(GameState.Conditions));
+        }
+
+        news.RemoveAll(_reported.Contains);
+        return news;
+    }
+
+    private void Remember(List<string> news, string how)
+    {
+        _reported.UnionWith(news);
+        _log.Msg($"{how}: {string.Join(" / ", news)}");
     }
 
     private void StartMission(string mission)
@@ -109,7 +138,7 @@ internal sealed class WeatherPrinter
         }
 
         _mission = mission;
-        _reported = "";
+        _reported.Clear();
         _missionStart = Time.unscaledTime;
     }
 
@@ -126,9 +155,9 @@ internal sealed class WeatherPrinter
 
     public static Teleprinter FindPrinter() => Teleprinter.GetTeleprinter(Teleprinter.Teleprinters.Primary);
 
-    public static void Print(Teleprinter printer, string line)
+    public static void Print(Teleprinter printer, IEnumerable<string> news)
     {
-        printer.SubmitLines("Balistics", ToGameList(new[] { Letterhead, line }));
+        printer.SubmitLines("Balistics", ToGameList(news.Prepend(Letterhead)));
         printer.TryStart();
     }
 }

@@ -28,6 +28,9 @@ internal static class Patches
         typeof(StartRunPatch),
         typeof(CompleteRunPatch),
         typeof(SteamScorePatch),
+        typeof(RepairRequisitionPatch),
+        typeof(CheckpointCardsPatch),
+        typeof(CampaignCardsPatch),
     ];
 }
 
@@ -226,6 +229,12 @@ internal static class ComputerPatch
     {
         __state = null;
         Current = null;
+        // The canvas and the wreckage stop clicks already. This is for anything else that presses the button.
+        if (GameState.CurrentStory is { Computer: not ComputerState.Working })
+        {
+            return false;
+        }
+
         if (!GameState.Active || __instance.rangeDial == null || __instance.powderChargeDial == null ||
             __instance.shellBlueprint == null)
         {
@@ -371,7 +380,7 @@ internal static class OrdersPatch
     public static void Prefix(
         Teleprinter __instance, ref Il2CppSystem.Collections.Generic.IEnumerable<string> lines)
     {
-        GameState.Weather?.AddToOrders(__instance, ref lines);
+        GameState.Orders?.AddToOrders(__instance, ref lines);
     }
 }
 
@@ -422,5 +431,62 @@ internal static class SteamScorePatch
 
         GameState.Log?.Msg("Steam leaderboard score not sent: this run used Balistics.");
         return false;
+    }
+}
+
+/// <summary>The requisition lever. The mod redeems its own card, so that the game records nothing about it.</summary>
+[HarmonyPatch(typeof(RequisitionSlot), nameof(RequisitionSlot.AttemptRequisition))]
+internal static class RepairRequisitionPatch
+{
+    public static bool Prefix(RequisitionSlot __instance)
+    {
+        return !RepairCard.TryRedeem(__instance, __instance.CurrentCard);
+    }
+}
+
+// A card the game doesn't know must not be left in a save for when the mod is gone.
+
+/// <summary>The cards written into a mission's checkpoint.</summary>
+[HarmonyPatch(typeof(MissionSaveManager), nameof(MissionSaveManager.CapturePunchcards))]
+internal static class CheckpointCardsPatch
+{
+    public static void Postfix(Il2CppSystem.Collections.Generic.List<PunchcardSaveData> __result)
+    {
+        if (__result == null)
+        {
+            return;
+        }
+
+        for (int index = __result.Count - 1; index >= 0; index--)
+        {
+            if (__result[index].Id == RepairCard.Id)
+            {
+                __result.RemoveAt(index);
+            }
+        }
+    }
+}
+
+/// <summary>The cards written into the campaign's progress.</summary>
+[HarmonyPatch(typeof(ProgressionManager), nameof(ProgressionManager.SaveUnlockedCardStates))]
+internal static class CampaignCardsPatch
+{
+    public static void Prefix(ref Il2CppSystem.Collections.Generic.IEnumerable<PunchcardRuntime> cards)
+    {
+        if (cards == null)
+        {
+            return;
+        }
+
+        Il2CppSystem.Collections.Generic.List<PunchcardRuntime> kept = new();
+        foreach (PunchcardRuntime card in new Il2CppSystem.Collections.Generic.List<PunchcardRuntime>(cards))
+        {
+            if (!RepairCard.IsOurs(card))
+            {
+                kept.Add(card);
+            }
+        }
+
+        cards = kept.Cast<Il2CppSystem.Collections.Generic.IEnumerable<PunchcardRuntime>>();
     }
 }

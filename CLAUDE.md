@@ -31,5 +31,8 @@ the design is in [PLAN.md](PLAN.md).
 - The compiler folded some small methods into their callers, so a patch on them never fires even though calling them
   from a test works. Test through what the player does, such as the Calculate button.
 - In the main menu the clipboard is far off screen, so the self-test brings its notes into view to click them.
+- A campaign mission is told apart by `MissionManager.CurrentMission`, not its scene: missions 5 to 15 share one.
+- The story must not set the game's broken computer or put its card where a save records it (`RepairCard`,
+  `Patches.cs`). A test copy shares saves with the real game, so tests that could save patch saving out.
 - Test patches with the self-test in [README.md](README.md), on a copy of the game folder.
 - The folder is spelled "Balistics". Keep that spelling until the owner decides otherwise.

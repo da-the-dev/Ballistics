@@ -24,12 +24,13 @@ internal sealed class SelfTestRunner
     private readonly HandCard _card;
     private readonly GuideItem _guide;
     private readonly Station _station;
+    private readonly StoryDirector _director;
     private readonly Queue<(float Seconds, Action Step)> _steps = new();
     private GameObject? _probe;
     private int _failures;
     private float _nextStep = SecondsBeforeStart;
 
-    public SelfTestRunner(BalisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandCard card, GuideItem guide, Station station)
+    public SelfTestRunner(BalisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandCard card, GuideItem guide, Station station, StoryDirector director)
     {
         _melon = melon;
         _notebook = notebook;
@@ -37,6 +38,7 @@ internal sealed class SelfTestRunner
         _card = card;
         _guide = guide;
         _station = station;
+        _director = director;
         _log = melon.LoggerInstance;
 
         // Each step waits for the seconds before it, so that animations can finish.
@@ -116,6 +118,7 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, CheckTheLampHasItsBulb));
         _steps.Enqueue((0.1f, CheckTheDeskIsSolid));
         _steps.Enqueue((0.1f, CheckTheCanStandsOnTheDesk));
+        new StoryChecks(_director, _station, _log, Check, Screenshot).Enqueue(_steps);
         _steps.Enqueue((1, () => _log.Msg($"SELFTEST finished with {_failures} failures.")));
         _steps.Enqueue((1, Application.Quit));
     }
@@ -619,7 +622,7 @@ internal sealed class SelfTestRunner
 
     private void PrintWeather()
     {
-        Teleprinter printer = WeatherPrinter.FindPrinter();
+        Teleprinter printer = OrdersPrinter.FindPrinter();
         _log.Msg($"SELFTEST info: the printer is under '{printer.transform.parent.name}'.");
         Check("The wind goes to High Command's printer", printer.transform.parent.name == "Teleprinter HQ");
         // Orders like a mission's, which should come out with the wind in them.
@@ -632,7 +635,7 @@ internal sealed class SelfTestRunner
 
     private void CheckWeather()
     {
-        Teleprinter printer = WeatherPrinter.FindPrinter();
+        Teleprinter printer = OrdersPrinter.FindPrinter();
         _log.Msg($"SELFTEST info: running {printer._isRunning}, waiting {printer._pendingJobs.Count}, paper: {printer._currentFullRich}");
         string paper = printer._currentFullRich ?? "";
         int wind = paper.IndexOf("WIND 8 M/S FROM 175 DEGREES (SOUTH)", StringComparison.Ordinal);

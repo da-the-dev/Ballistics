@@ -249,6 +249,25 @@ internal abstract class DeskItem
         _wasPressed = IsPressed;
     }
 
+    /// <summary>
+    /// Shapes painted and lettered like the game's, or null if the manual isn't there. Destroy the template after use.
+    /// </summary>
+    public static Shapes? MakeShapes(out GameObject? template)
+    {
+        template = null;
+        PickUpZoomTarget? manual = FindManual();
+        Material? surface = FindSurface();
+        Transform? text = manual == null ? null : manual.transform.Find(TextName);
+        if (surface == null || text == null)
+        {
+            return null;
+        }
+
+        template = UnityEngine.Object.Instantiate(text.gameObject);
+        template.SetActive(false);
+        return new Shapes(surface, template);
+    }
+
     private void Build()
     {
         PickUpZoomTarget? manual = FindManual();
@@ -326,7 +345,8 @@ internal abstract class DeskItem
     {
     }
 
-    private static PickUpZoomTarget? FindManual()
+    /// <summary>The game's calculator manual, which the items are copies of.</summary>
+    public static PickUpZoomTarget? FindManual()
     {
         foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<PickUpZoomTarget>()))
         {

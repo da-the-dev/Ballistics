@@ -1,6 +1,7 @@
 using Balistics.Core;
 using Il2Cpp;
 using Il2CppIronNest.Multiplayer;
+using Il2CppSleepyNodes;
 using MelonLoader;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ internal static class GameState
     private static float _nextCheck;
     private static bool _computerBroken;
     private static string _mission = "";
+    private static int _missionNumber;
 
     public static Solver Solver { get; } = new();
 
@@ -28,12 +30,21 @@ internal static class GameState
     /// <summary>How hard air and wind act on shells, from 1 (real 800 mm shells) to 5.</summary>
     public static int AirEffect { get; set; } = Shell.NormalAirEffect;
 
-    /// <summary>The scene of the running mission, or empty in the menu.</summary>
+    /// <summary>The ID of the running mission, or empty in the menu.</summary>
     public static string Mission => _mission;
+
+    /// <summary>What the story does in this mission. Null when it is off or the mission isn't part of it.</summary>
+    public static StoryMission? CurrentStory { get; private set; }
+
+    /// <summary>The mod's Story setting.</summary>
+    public static bool StoryEnabled { get; set; }
+
+    /// <summary>Saved: the player has paid for the computer's repair since it was last wrecked.</summary>
+    public static MelonPreferences_Entry<bool>? StoryRepaired { get; set; }
 
     public static MelonLogger.Instance? Log { get; set; }
 
-    public static WeatherPrinter? Weather { get; set; }
+    public static OrdersPrinter? Orders { get; set; }
 
     /// <summary>Saved, so that a run resumed in a later session still keeps its score off the leaderboards.</summary>
     public static MelonPreferences_Entry<bool>? UsedInRun { get; set; }
@@ -55,13 +66,16 @@ internal static class GameState
         }
     }
 
-    /// <summary>The weather for this mission. Calm unless the mode is Full and the computer works.</summary>
+    /// <summary>
+    /// The weather for this mission, calm unless the mode is Full. Outside the story, a mission with a broken computer
+    /// is calm too.
+    /// </summary>
     public static Conditions Conditions
     {
         get
         {
             // Solving a windy shot by hand is too much to ask, so a broken computer gets a calm day.
-            if (Mode != BallisticsMode.Full || _computerBroken)
+            if (Mode != BallisticsMode.Full || (CurrentStory?.IsCalm ?? _computerBroken))
             {
                 return Conditions.Calm;
             }
@@ -76,6 +90,9 @@ internal static class GameState
 #if SELFTEST
     /// <summary>Stands in for a mission in the main menu.</summary>
     public static string MissionForTest { get; set; } = "";
+
+    /// <summary>Stands in for a mission of the campaign, by its number.</summary>
+    public static int StoryNumberForTest { get; set; }
 
     public static void UseGuns(GunController[] guns) => _guns = guns;
 #endif
@@ -98,35 +115,81 @@ internal static class GameState
         _guns = UnityEngine.Object.FindObjectsByType<GunController>(FindObjectsSortMode.None);
 
         MissionManager missions = MissionManager.Instance;
-        string mission = missions == null ? "" : missions.CurrentMissionSceneName ?? "";
+        string mission = "";
+        string operation = "";
+        int number = 0;
+        // Missions can share a scene, so the scene only tells whether one is running.
+        if (missions != null && !string.IsNullOrEmpty(missions.CurrentMissionSceneName))
+        {
+            MissionGraph current = missions.CurrentMission;
+            mission = current == null ? missions.CurrentMissionSceneName : current.MissionID ?? "";
+            OperationGraph campaign = missions.CurrentOperation;
+            if (campaign != null && current != null)
+            {
+                operation = campaign.OperationID ?? "";
+                number = NumberOf(current, campaign);
+            }
+        }
+
 #if SELFTEST
         mission = mission.Length == 0 ? MissionForTest : mission;
+        if (StoryNumberForTest > 0)
+        {
+            operation = Story.CampaignId;
+            number = StoryNumberForTest;
+        }
 #endif
+        bool isNewMission = mission != _mission || number != _missionNumber;
+        // The Gorge wrecks the computer again, so whatever was paid for before is gone.
+        if (isNewMission && operation == Story.CampaignId && number == Story.GorgeMission && StoryRepaired != null)
+        {
+            StoryRepaired.Value = false;
+        }
+
+        StoryMission? story = StoryEnabled && Active
+            ? Story.For(operation, number, StoryRepaired is { Value: true })
+            : null;
         MissionSaveManager saves = UnityEngine.Object.FindFirstObjectByType<MissionSaveManager>();
         bool broken = saves != null && saves.CaptureBallisticCalculatorState() is { Broken: true };
-        if (mission == _mission && broken == _computerBroken)
+        if (!isNewMission && story == CurrentStory && broken == _computerBroken)
         {
             return true;
         }
 
         // A shell from the last mission is gone with it, and Unity's clock runs on.
-        if (mission != _mission)
+        if (isNewMission)
         {
             LandsAt = 0;
         }
 
         _mission = mission;
+        _missionNumber = number;
+        CurrentStory = story;
         _computerBroken = broken;
         UpdateGunRanges();
-        if (Mode == BallisticsMode.Full)
+        if (mission.Length > 0)
         {
             Conditions weather = Conditions;
             Log?.Msg(
-                $"Mission '{mission}': wind {weather.WindMetresPerSecond:0} m/s from {weather.WindFromDegrees:0}" +
-                (broken ? ", calm because the computer is broken." : "."));
+                $"Mission '{mission}', number {number}{(story == null ? "" : ", computer " + story.Computer)}: " +
+                $"wind {weather.WindMetresPerSecond:0} m/s from {weather.WindFromDegrees:0}.");
         }
 
         return true;
+    }
+
+    private static int NumberOf(MissionGraph mission, OperationGraph campaign)
+    {
+        for (int index = 0; index < campaign.Missions.Count; index++)
+        {
+            MissionNode node = campaign.Missions[index];
+            if (node != null && node.Mission != null && node.Mission.MissionID == mission.MissionID)
+            {
+                return index + 1;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>The game only recomputes a gun's range when its elevation moves, so ask for it after a change.</summary>

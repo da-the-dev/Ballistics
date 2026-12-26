@@ -89,6 +89,8 @@ internal sealed class Station
         zone.transform.rotation = Quaternion.identity;
         zone.transform.localScale = Vector3.one;
         BoxCollider floor = zone.GetComponent<BoxCollider>();
+        // The story switches the computer's off while the computer is under canvas, and this is a copy of it.
+        floor.enabled = true;
         floor.center = Vector3.zero;
         floor.size = StandingSize;
         MeshRenderer marker = zone.GetComponent<MeshRenderer>();

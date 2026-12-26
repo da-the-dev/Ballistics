@@ -75,6 +75,21 @@ For AP at 10.15 km on charge 3, the book gives 17.18 at 10 km and 2.28 more at 1
 The red lever is the ones digit of an elevation, so line the numbers up on it. You can ignore the two darker result
 dials when reading an elevation.
 
+### Story
+
+With `Story` on, the campaign makes you earn the artillery computer. It goes by mission number, so replaying a mission
+shows that mission again.
+
+| Mission | Artillery computer |
+|---|---|
+| 1 to 3 | Under canvas, so you lay the gun with the firing tables and the crank calculator. Mission 1 is calm |
+| 4 to 6 | Delivered |
+| 7, The Gorge | The game breaks it |
+| 8 to 15 | Broken until you buy the repair card in requisitions, for 70 points |
+
+Replaying The Gorge breaks it again. The repair card is never written into the game's saves, but the points you pay for
+it are spent like any others. The story needs `Mode` set to Arc or Full.
+
 Arc and Full keep your scores off the leaderboards, and the mod does nothing in multiplayer.
 
 The settings are in the `Balistics` section of `UserData/MelonPreferences.cfg`, and ModLoader can edit them:
@@ -85,6 +100,7 @@ The settings are in the `Balistics` section of `UserData/MelonPreferences.cfg`, 
 | `AirEffect` | 3 | How hard air and wind act on shells, from 1 to 5. 1 is a real 800 mm shell, which wind hardly moves. 5 is double the drag of 3 |
 | `RealFlightTime` | false | False keeps the game's flight time at each charge's maximum range. True is about twice as long at long range, and missions weren't timed for it |
 | `Latitude` | 50 | Degrees north, for Earth rotation |
+| `Story` | false | True makes you earn the artillery computer in the campaign. See Story above |
 
 ## Setup
 
@@ -125,7 +141,7 @@ game and look for its startup line in `<GameDir>/MelonLoader/Latest.log`.
 ## Tests inside the game
 
 `Balistics.Mod` also has a self-test that checks the patches from the main menu and then quits. It doesn't load a
-mission or write a save. Run it on a copy of the game, so the real install stays as it is. In zsh:
+mission or write a save. The copy shares its saves with the real install, so the story checks switch saving off. Run it on a copy of the game, so the real install stays as it is. In zsh:
 
 ```bash
 bottle="$HOME/Library/Application Support/CrossOver/Bottles/Steam x64/drive_c"

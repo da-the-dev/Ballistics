@@ -26,13 +26,14 @@ public static class WeatherReport
     }
 
     /// <summary>
-    /// Adds the wind to one of High Command's messages, above the sign-off, or returns null if this isn't one that
-    /// opens with its letterhead. The markup shows the parts, so this works in every language.
+    /// Adds lines, such as the wind, to one of High Command's messages, above the sign-off. Returns null if this isn't
+    /// one that opens with its letterhead, or it has one of the lines already. The markup shows the parts, so this works
+    /// in every language.
     /// </summary>
-    public static IReadOnlyList<string>? AddToOrders(IEnumerable<string> message, string windLine)
+    public static IReadOnlyList<string>? AddToOrders(IEnumerable<string> message, IReadOnlyList<string> news)
     {
         List<string> lines = message.SelectMany(line => (line ?? "").ReplaceLineEndings("\n").Split('\n')).ToList();
-        if (lines.Count == 0 || !IsBanner(lines[0]) || lines.Contains(windLine))
+        if (news.Count == 0 || lines.Count == 0 || !IsBanner(lines[0]) || news.Any(lines.Contains))
         {
             return null;
         }
@@ -45,7 +46,7 @@ public static class WeatherReport
             place = lines[signOff - 1].Trim() == "." ? signOff - 1 : signOff;
         }
 
-        lines.InsertRange(place, new[] { ".", windLine });
+        lines.InsertRange(place, news.Prepend("."));
         return lines;
     }
 

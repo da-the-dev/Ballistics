@@ -99,14 +99,17 @@ consoles that holds the view on it.
 The desk and calculator are modelled by `tools/models/build.py` and wear the game's own materials. The lamp, pencils,
 compass, coffee can and bolts are the game's, copied while it runs, so the mod carries none of the game's files.
 
-Agreed next, in order:
+**The story,** off by default (`Story.cs` has the rules). The computer is under canvas for the first three missions,
+and mission 1 is calm and teaches the book and the crank. It arrives for mission 4, the first with a counter-battery
+timer. The game breaks it in The Gorge, and from mission 8 it stays broken until a repair card is bought for 70
+requisition points. Hand-worked missions after the first have wind.
 
-1. **Jamming.** While a counter-battery timer runs, near misses bend levers. A hit the Nest survives breaks the
-   machine. It can be switched off.
-2. **The story,** off by default. The computer is under canvas, "awaiting delivery", for the first three missions, and
-   mission 1 teaches the book and the crank. It arrives for the first counter-battery mission, breaks in The Gorge, and
-   a repair card costs 70 requisition points afterwards. Skirmishes always have everything. The mod keeps its own
-   record and never writes the game's saves.
+The story puts its own things on the computer and copies the game's smoke and sparks, so the game never counts the
+computer as broken or saves it so. The repair card is a copy of a game punchcard that the mod redeems itself and keeps
+out of what is saved.
+
+Agreed next: **jamming.** While a counter-battery timer runs, near misses bend levers. A hit the Nest survives breaks
+the machine. It can be switched off.
 
 ### 5. High-angle fire
 
