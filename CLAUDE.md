@@ -12,6 +12,9 @@ the design is in [PLAN.md](PLAN.md).
 - No leaderboard scores in Arc or Full mode, and the mod is off in multiplayer.
 - `PowderCharge` and the flight-time scale come from the game's shell data and code. Recheck them after a game update.
 - Shell mass and drag in `ShellCatalog` are our estimates. The game has no such data.
+- The guns are 800 mm but `ShellCatalog` describes 203 mm shells. `Shell.WithAirEffect` turns one into the other.
+- The notebook is a copy of the game's calculator manual with our own shapes in it. The design file, with the game's
+  models as a backdrop, is `../design/notebook-review.blend`. Never commit it.
 - Text in Unity's default font draws nothing here, with no error. Use one of the game's fonts.
 - Test patches with the self-test in [README.md](README.md), on a copy of the game folder.
 - The folder is spelled "Balistics". Keep that spelling until the owner decides otherwise.

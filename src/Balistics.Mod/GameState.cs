@@ -25,6 +25,12 @@ internal static class GameState
 
     public static double LatitudeDegrees { get; set; }
 
+    /// <summary>How hard air and wind act on shells, from 1 (real 800 mm shells) to 5.</summary>
+    public static int AirEffect { get; set; } = Shell.NormalAirEffect;
+
+    /// <summary>The scene of the running mission, or empty in the menu.</summary>
+    public static string Mission => _mission;
+
     public static MelonLogger.Instance? Log { get; set; }
 
     /// <summary>Saved, so that a run resumed in a later session still keeps its score off the leaderboards.</summary>
@@ -69,12 +75,15 @@ internal static class GameState
     public static void UseGuns(GunController[] guns) => _guns = guns;
 #endif
 
-    /// <summary>Call every frame. Looks again for things that change with the mission.</summary>
-    public static void Refresh()
+    /// <summary>
+    /// Call every frame. Looks again, about once a second, for things that change with the mission, and returns true
+    /// when it did.
+    /// </summary>
+    public static bool Refresh()
     {
         if (Time.unscaledTime < _nextCheck)
         {
-            return;
+            return false;
         }
 
         _nextCheck = Time.unscaledTime + SecondsBetweenChecks;
@@ -86,7 +95,7 @@ internal static class GameState
         bool broken = saves != null && saves.CaptureBallisticCalculatorState() is { Broken: true };
         if (mission == _mission && broken == _computerBroken)
         {
-            return;
+            return true;
         }
 
         // A shell from the last mission is gone with it, and Unity's clock runs on.
@@ -105,6 +114,8 @@ internal static class GameState
                 $"Mission '{mission}': wind {weather.WindMetresPerSecond:0} m/s from {weather.WindFromDegrees:0}" +
                 (broken ? ", calm because the computer is broken." : "."));
         }
+
+        return true;
     }
 
     /// <summary>The game only recomputes a gun's range when its elevation moves, so ask for it after a change.</summary>
@@ -141,7 +152,7 @@ internal static class GameState
         {
             if (mapping.chargeLevel == charge && mapping.maxRange > 0 && speed > 0)
             {
-                shell = ShellCatalog.Find(definition.ShellId);
+                shell = ShellCatalog.Find(definition.ShellId).WithAirEffect(AirEffect);
                 spec = new ChargeSpec(mapping.maxRange, speed);
                 return true;
             }

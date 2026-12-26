@@ -18,10 +18,22 @@ computer assumes its own reference shell.
 | Arc (default) | Shells feel gravity and drag. The computer, card, stopwatch and map markers allow for it |
 | Full | Arc plus wind and Earth rotation. The card prints the bearing to lay the turret on |
 
-The game has no weather, so in Full each mission has its own wind, the same every time you play it. The firing table
-shows it. A mission with a broken computer is always calm.
+The game has no weather, so in Full each mission has its own wind, the same every time you play it. High
+Command sends it by teleprinter after its first orders, and the notebook shows it too. A mission with a broken computer
+is always calm.
 
-F7 shows the firing table for the shell and charge on the dials. Every page is also written to
+The firing table is a red book in a holder to the right of the artillery computer. It is there during missions.
+
+| To | Do this |
+|---|---|
+| Pick it up | Click it |
+| Open it | Click it again |
+| Do both at once, or put it back | F7 |
+| Turn a page | Drag the page over, or use the left and right arrow keys |
+| Jump to a shell | Click its tab |
+| Put it back | Click beside the book, or press Esc |
+
+It opens at the page you left it on. The first two pages explain how to use the numbers. Every page is also written to
 `UserData/Balistics/firing-tables.txt` in the game folder, for printing. Interpolating between two rows lands within
 0.25 km.
 
@@ -32,9 +44,10 @@ The settings are in the `Balistics` section of `UserData/MelonPreferences.cfg`, 
 | Setting | Default | Meaning |
 |---|---|---|
 | `Mode` | Arc | Standard, Arc or Full |
+| `AirEffect` | 3 | How hard air and wind act on shells, from 1 to 5. 1 is a real 800 mm shell, which wind hardly moves. 5 is double the drag of 3 |
 | `RealFlightTime` | false | False keeps the game's flight time at each charge's maximum range. True is about twice as long at long range, and missions weren't timed for it |
 | `Latitude` | 50 | Degrees north, for Earth rotation |
-| `FiringTableKey` | F7 | Key that shows the table |
+| `FiringTableKey` | F7 | Key that picks up the notebook or puts it back |
 
 ## Setup
 
@@ -83,7 +96,7 @@ dotnet build src/Balistics.Mod -t:Deploy -p:SelfTest=true -p:GameDir="$copy"
 ```
 
 Keep Steam running and the game closed. When it has quit, look for `SELFTEST` lines in the copy's
-`MelonLoader/Latest.log` and for `UserData/Balistics/selftest.png`, which shows the firing table. Delete the copy
+`MelonLoader/Latest.log` and for the `selftest-*.png` screenshots of the notebook in `UserData/Balistics`. Delete the copy
 afterwards.
 
 `SelfTest=true dotnet format --verify-no-changes` includes the self-test in the style check.

@@ -18,41 +18,107 @@ internal sealed class SelfTestRunner
 
     private readonly MelonLogger.Instance _log;
     private readonly BalisticsMelon _melon;
-    private readonly FiringTableWindow _table;
+    private readonly NotebookItem _notebook;
+    private readonly Queue<(float Seconds, Action Step)> _steps = new();
     private int _failures;
-    private float _screenshotAt;
-    private float _quitAt;
-    private bool _hasRun;
+    private float _nextStep = SecondsBeforeStart;
 
-    public SelfTestRunner(BalisticsMelon melon, FiringTableWindow table)
+    public SelfTestRunner(BalisticsMelon melon, NotebookItem notebook)
     {
         _melon = melon;
-        _table = table;
+        _notebook = notebook;
         _log = melon.LoggerInstance;
+
+        // Each step waits for the seconds before it, so that animations can finish.
+        _steps.Enqueue((0, Run));
+        _steps.Enqueue((1, PickUp));
+        _steps.Enqueue((2, () => Check("The first press picks the book up closed", _notebook.IsHeld && !_notebook.IsOpen)));
+        _steps.Enqueue((0.1f, () => Screenshot("closed")));
+        _steps.Enqueue((1, _notebook.Open));
+        _steps.Enqueue((2, () => Check("The second opens it at the notes", _notebook.IsOpen && _notebook.Spread == 0)));
+        _steps.Enqueue((0.1f, () => Screenshot("notes")));
+        _steps.Enqueue((1, () => _notebook.TurnTo(Notebook.SpreadOfShell(10))));
+        _steps.Enqueue((0.2f, () => Screenshot("turning")));
+        _steps.Enqueue((2, () => Check("A tab leads to its shell", !_notebook.IsTurning && _notebook.Spread == 31)));
+        _steps.Enqueue((0.1f, () => _notebook.TurnTo(33)));
+        _steps.Enqueue((2, () => Screenshot("table")));
+        _steps.Enqueue((1, () => _notebook.TurnTo(32)));
+        _steps.Enqueue((2, () => Check("Pages turn back", _notebook.Spread == 32)));
+        _steps.Enqueue((0.1f, _notebook.PutBack));
+        _steps.Enqueue((2, () => Check("The book goes back closed", !_notebook.IsHeld && !_notebook.IsOpen)));
+        _steps.Enqueue((0.1f, _notebook.PressKey));
+        _steps.Enqueue((3, () => Check("The key opens it where it was", _notebook.IsOpen && _notebook.Spread == 32)));
+        _steps.Enqueue((0.1f, _notebook.PressKey));
+        _steps.Enqueue((2, () => Check("The key puts it back", !_notebook.IsHeld)));
+        _steps.Enqueue((0.1f, PrintWeather));
+        _steps.Enqueue((1, LookAtDesk));
+        _steps.Enqueue((1, () => Screenshot("rest")));
+        _steps.Enqueue((13, CheckWeather));
+        _steps.Enqueue((1, () => _log.Msg($"SELFTEST finished with {_failures} failures.")));
+        _steps.Enqueue((1, Application.Quit));
     }
 
     public void Update()
     {
-        float now = Time.unscaledTime;
-        if (!_hasRun && now > SecondsBeforeStart)
+        if (_steps.Count == 0 || Time.unscaledTime < _nextStep)
         {
-            _hasRun = true;
-            Run();
-            _table.IsOpen = true;
-            _screenshotAt = now + 4;
+            return;
         }
-        else if (_screenshotAt > 0 && now > _screenshotAt && FiringTableExport.IsFinished)
+
+        try
         {
-            _screenshotAt = 0;
-            string path = Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "Balistics", "selftest.png");
-            ScreenCapture.CaptureScreenshot(path);
-            _quitAt = now + 3;
+            _steps.Dequeue().Step();
         }
-        else if (_quitAt > 0 && now > _quitAt)
+        // The test should report anything that goes wrong and still close the game.
+        catch (Exception exception)
         {
-            _quitAt = 0;
-            Application.Quit();
+            _failures++;
+            _log.Error($"SELFTEST threw: {exception}");
         }
+
+        if (_steps.Count > 0)
+        {
+            _nextStep = Time.unscaledTime + _steps.Peek().Seconds;
+        }
+    }
+
+    // The menu is on another deck, so this looks at the artillery computer the way the player would.
+    private void LookAtDesk()
+    {
+        Camera deskCamera = new GameObject("Desk camera").AddComponent<Camera>();
+        deskCamera.CopyFrom(Camera.main);
+        deskCamera.depth = 100;
+        deskCamera.fieldOfView = 60;
+        deskCamera.transform.position = new Vector3(-2.35f, 0.45f, -17.0f);
+        deskCamera.transform.LookAt(new Vector3(-3.85f, -0.15f, -17.0f));
+    }
+
+    private void PickUp()
+    {
+        GameState.Mode = BallisticsMode.Full;
+        _notebook.PickUp();
+    }
+
+    private void PrintWeather()
+    {
+        Teleprinter printer = WeatherPrinter.FindPrinter();
+        _log.Msg($"SELFTEST info: the printer is under '{printer.transform.parent.name}'.");
+        Check("The wind goes to High Command's printer", printer.transform.parent.name == "Teleprinter HQ");
+        WeatherPrinter.Print(printer, WeatherReport.WindLine(new Conditions(8, 175, 50, true)));
+    }
+
+    private void CheckWeather()
+    {
+        Teleprinter printer = WeatherPrinter.FindPrinter();
+        _log.Msg($"SELFTEST info: running {printer._isRunning}, waiting {printer._pendingJobs.Count}, paper: {printer._currentFullRich}");
+        Check("The report is on the paper", (printer._currentFullRich ?? "").Contains("WIND 8 M/S FROM 175 DEGREES (SOUTH)", StringComparison.Ordinal));
+        Check("The printer has stopped", !printer._isRunning && printer._pendingJobs.Count == 0);
+    }
+
+    private static void Screenshot(string name)
+    {
+        ScreenCapture.CaptureScreenshot(
+            Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "Balistics", $"selftest-{name}.png"));
     }
 
     private void Run()
@@ -70,7 +136,6 @@ internal sealed class SelfTestRunner
         }
 
         GameState.Mode = before;
-        _log.Msg($"SELFTEST finished with {_failures} failures.");
     }
 
     private void CheckPatches()
@@ -223,6 +288,8 @@ internal sealed class SelfTestRunner
             _failures++;
         }
 
-        _log.Msg($"SELFTEST {(passed ? "pass" : "FAIL")}: {what}");
+        // Losing the window's focus pauses the game, which stops every animation and fails the later checks.
+        string pause = Time.timeScale == 0 ? $" (the game is paused, focused: {Application.isFocused})" : "";
+        _log.Msg($"SELFTEST {(passed ? "pass" : "FAIL")}: {what}{pause}");
     }
 }

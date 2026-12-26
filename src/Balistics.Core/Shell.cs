@@ -1,7 +1,23 @@
 namespace Balistics.Core;
 
 /// <summary>The physical properties that decide how a shell slows down in the air.</summary>
-public sealed record Shell(string Id, double MassKilograms, double CalibreMetres, double DragCoefficient);
+public sealed record Shell(string Id, double MassKilograms, double CalibreMetres, double DragCoefficient)
+{
+    public const int WeakestAirEffect = 1;
+    public const int NormalAirEffect = 3;
+    public const int StrongestAirEffect = 5;
+
+    // The guns are 800 mm but the catalog describes 203 mm shells. The same shape scaled up to 800 mm is heavier by
+    // the cube of the size and wider by the square, so air slows it less by the ratio of the calibres.
+    private static readonly double[] DragScales = { 203.0 / 800.0, 0.6, 1, 1.5, 2 };
+
+    /// <summary>Returns the shell with weaker or stronger drag, from 1 (a real 800 mm shell) to 5 (double).</summary>
+    public Shell WithAirEffect(int level)
+    {
+        int index = Math.Clamp(level, WeakestAirEffect, StrongestAirEffect) - 1;
+        return this with { DragCoefficient = DragCoefficient * DragScales[index] };
+    }
+}
 
 /// <summary>Mass and drag for the game's shells. The game has no such data, so these are our own estimates.</summary>
 public static class ShellCatalog

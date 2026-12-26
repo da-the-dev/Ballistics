@@ -73,7 +73,7 @@ The computer shows corrections; the player still turns the wheels. No auto-aim.
 ### 3. When the computer is broken
 
 A straight-line formula can't solve an arc, so the player gets a firing table,
-shown with F7 and written to a text file for printing.
+a book by the artillery computer that is also written to a text file for printing.
 
 - One page per shell and charge: range -> elevation, time, and what a 10 m/s
   headwind and crosswind do.
@@ -109,7 +109,7 @@ solution by default. Showing the high one is a later option.
 | M1 Measure | Done from the game's code and data, without play logs |
 | M2 Solver | Done, covered by unit tests |
 | M3 Arc in the game | Patches checked by the self-test. **Not yet played in a mission** |
-| M4 Firing table | Built and drawn in the game. **The broken-computer mission is not yet played** |
+| M4 Firing table | A notebook, checked by the self-test from the main menu. **Not yet used in a mission** |
 | M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
 | M6 Tuning | Per-shell mass and drag are estimates. **No campaign playthrough yet** |
 
@@ -120,7 +120,8 @@ The self-test can't reach these without writing campaign progress:
 1. Fire at all six charges. The impact, map marker, stopwatch and card agree.
 2. In Full, the shell lands on the target when laid on the card's bearing, and the
    marker sits where the shell lands.
-3. F7 opens the table, and it follows the dials.
+3. The notebook can be reached and clicked, its pages can be dragged, and walking and aiming work after it is put back.
+   High Command's wind report follows its first message, and a resumed save doesn't print it twice.
 4. A broken-computer mission is detected (Full stays calm) and can be beaten with
    the table.
 5. The tutorial and any step that waits for a particular elevation still advance.
