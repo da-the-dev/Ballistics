@@ -66,6 +66,13 @@ public static class NotebookText
            the wind.
         """;
 
+    /// <summary>Whether the third and fourth pages of notes have anything on them. They explain the wind.</summary>
+    public static bool HasWindNotes(BallisticsMode mode, Conditions weather)
+    {
+        ArgumentNullException.ThrowIfNull(weather);
+        return mode == BallisticsMode.Full && !weather.IsCalm;
+    }
+
     /// <summary>One of the four pages of notes.</summary>
     /// <param name="number">1 to 4.</param>
     public static string Notes(int number, BallisticsMode mode, Conditions weather)
@@ -78,7 +85,7 @@ public static class NotebookText
                 : string.Format(CultureInfo.InvariantCulture, Lines(HowToAim), WeatherReport.WindLine(weather));
         }
 
-        if (mode != BallisticsMode.Full || weather.IsCalm)
+        if (!HasWindNotes(mode, weather))
         {
             return number == 2 ? "NO WIND TO CORRECT FOR\n\nThe tables are right as they\nstand." : "";
         }
@@ -87,8 +94,15 @@ public static class NotebookText
         {
             2 => Lines(WindSide),
             3 => WindTable(weather),
-            _ => Lines(Corrections) + "\n\n" + EarthRotation(weather.LatitudeDegrees),
+            _ => Corrected(weather),
         };
+    }
+
+    private static string Corrected(Conditions weather)
+    {
+        return weather.EarthRotation
+            ? Lines(Corrections) + "\n\n" + EarthRotation(weather.LatitudeDegrees)
+            : Lines(Corrections);
     }
 
     /// <summary>

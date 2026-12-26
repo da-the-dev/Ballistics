@@ -81,7 +81,7 @@ internal static class GameState
             }
 
             (double speed, double from) = MissionWind.For(_mission);
-            return new Conditions(speed, from, LatitudeDegrees, true);
+            return new Conditions(speed, from, LatitudeDegrees, CurrentStory?.HasEarthRotation ?? true);
         }
     }
 

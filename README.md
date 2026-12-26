@@ -78,12 +78,12 @@ dials when reading an elevation.
 ### Story
 
 With `Story` on, the campaign makes you earn the artillery computer. It goes by mission number, so replaying a mission
-shows that mission again. A notice on the canvas says why it is there, and in mission 1 the computer's clipboard shows
-how to work by hand.
+shows that mission again. While the computer is under its blanket, a notice on the blanket says why, and the computer's
+clipboard hangs beside it. In mission 1 the clipboard shows how to work by hand.
 
 | Mission | Artillery computer |
 |---|---|
-| 1 to 3 | Under canvas, so you lay the gun with the firing tables and the crank calculator. Mission 1 is calm |
+| 1 to 3 | Under a blanket, so you lay the gun with the firing tables and the crank calculator. Mission 1 is calm, 2 adds wind, and 3 adds the Earth's rotation |
 | 4 to 6 | Delivered |
 | 7, The Gorge | The game breaks it |
 | 8 to 15 | Broken until you buy the repair card in requisitions, for 70 points |
@@ -128,7 +128,7 @@ dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
 dotnet reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:coverage -reporttypes:"Html;TextSummary"
 ```
 
-The desk, the calculator, the book's holder, the guide's peg and the story's canvas are modelled by a Blender script. After changing
+The desk, the calculator, the book's holder, the guide's peg and the story's blanket are modelled by a Blender script. After changing
 `tools/models/build.py`, export them again with the command below. The mod carries the exported file, and the tests
 read it.
 

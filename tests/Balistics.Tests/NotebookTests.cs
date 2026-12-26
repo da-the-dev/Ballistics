@@ -25,6 +25,37 @@ public class NotebookTests
         Assert.True(pages.Take(4).All(page => page.IsNotes));
     }
 
+    [Theory]
+    [InlineData(0, 1, true, 1)]
+    [InlineData(0, 1, false, 2)]
+    [InlineData(2, -1, false, 0)]
+    [InlineData(2, -1, true, 1)]
+    public void A_blank_spread_of_notes_is_passed_over(int open, int step, bool hasSecondNotes, int expected)
+    {
+        Notebook book = new(ThreeShells);
+        book.GoTo(open);
+
+        Assert.Equal(expected, book.Neighbour(step, hasSecondNotes));
+    }
+
+    [Fact]
+    public void There_is_no_page_past_a_cover()
+    {
+        Notebook book = new(ThreeShells);
+
+        Assert.Null(book.Neighbour(-1, true));
+    }
+
+    [Fact]
+    public void Notes_on_a_day_without_the_Earths_turning_leave_it_out()
+    {
+        Conditions still = new(8, 175, 50, false);
+
+        Assert.Contains("CORRECTING THE SHOT", NotebookText.Notes(4, BallisticsMode.Full, still), StringComparison.Ordinal);
+        Assert.DoesNotContain("Earth", NotebookText.Notes(4, BallisticsMode.Full, still), StringComparison.Ordinal);
+        Assert.Contains("Earth", NotebookText.Notes(4, BallisticsMode.Full, Windy), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_tab_opens_the_shells_first_page()
     {

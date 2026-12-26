@@ -2,6 +2,7 @@
 using Balistics.Core;
 using HarmonyLib;
 using Il2Cpp;
+using Il2CppInterop.Runtime;
 using MelonLoader;
 using UnityEngine;
 
@@ -20,6 +21,10 @@ internal sealed class StoryChecks
     private readonly Action<string> _screenshot;
     private Camera? _view;
     private float _elevationShown;
+    private Vector3 _home;
+    private Quaternion _homeTurn;
+    private Vector3 _hung;
+    private Renderer? _gameSheet;
 
     public StoryChecks(
         StoryDirector director, Station station, MelonLogger.Instance log, Action<string, bool> check,
@@ -42,7 +47,22 @@ internal sealed class StoryChecks
         steps.Enqueue((1, () => _screenshot("story-covered")));
         steps.Enqueue((0.1f, () => Look(new Vector3(-1.25f, 0.45f, -15.75f), new Vector3(-3.7f, -0.4f, -16.5f))));
         steps.Enqueue((1, () => _screenshot("story-walkup")));
-        steps.Enqueue((1, () => GameState.StoryNumberForTest = 4));
+        steps.Enqueue((0.1f, () => Look(new Vector3(-2.45f, 0.05f, -16.9f), new Vector3(-3.35f, -0.35f, -17.0f))));
+        steps.Enqueue((1, () => _screenshot("story-blanket")));
+        steps.Enqueue((0.1f, () => Look(new Vector3(-2.6f, 0.35f, -15.75f), new Vector3(-3.55f, -0.3f, -16.6f))));
+        steps.Enqueue((1, () => _screenshot("story-right-side")));
+        steps.Enqueue((0.1f, PickUpTheClipboard));
+        steps.Enqueue((2, () => _screenshot("story-clipboard")));
+        steps.Enqueue((0.5f, () => DeskItem.FindManual()!.Release()));
+        steps.Enqueue((2, CheckTheClipboardWentBack));
+        steps.Enqueue((0.1f, () => GameState.StoryNumberForTest = 2));
+        steps.Enqueue((3, () =>
+        {
+            _check("Mission 2 has wind", !GameState.Conditions.IsCalm);
+            _check("Mission 2 leaves the Earth's turning out", !GameState.Conditions.EarthRotation);
+        }
+        ));
+        steps.Enqueue((0.1f, () => GameState.StoryNumberForTest = 4));
         steps.Enqueue((3, CheckDelivery));
         steps.Enqueue((0.5f, () => GameState.StoryNumberForTest = 8));
         // The teleprinter is slow: it may still be typing the last report, and then has to type this one.
@@ -71,6 +91,7 @@ internal sealed class StoryChecks
         guard.Patch(AccessTools.Method(typeof(ProgressionManager), nameof(ProgressionManager.SaveProgression)), prefix: skip);
         guard.Patch(AccessTools.Method(typeof(ProgressionManager), nameof(ProgressionManager.SaveOperation)), prefix: skip);
         GameState.StoryRepaired!.Value = false;
+        NoteTheGamesPlaces();
         GameState.StoryEnabled = true;
         GameState.MissionForTest = "Story mission";
         GameState.StoryNumberForTest = 1;
@@ -78,31 +99,82 @@ internal sealed class StoryChecks
 
     private static bool Skip() => false;
 
+    // Where the clipboard is before the story moves it, and the sheet that the first missions lay over the computer,
+    // which the menu has but leaves switched off.
+    private void NoteTheGamesPlaces()
+    {
+        Transform manual = DeskItem.FindManual()!.transform;
+        _home = manual.position;
+        _homeTurn = manual.rotation;
+        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<MeshRenderer>()))
+        {
+            MeshRenderer renderer = found.Cast<MeshRenderer>();
+            if (renderer.gameObject.name == "windage tarp" && renderer.gameObject.scene.IsValid())
+            {
+                _gameSheet = renderer;
+                renderer.gameObject.SetActive(true);
+            }
+        }
+    }
+
+    private void PickUpTheClipboard()
+    {
+        _view!.enabled = false;
+        DeskItem.FindManual()!.PickUp();
+    }
+
+    private void CheckTheClipboardWentBack()
+    {
+        Vector3 now = DeskItem.FindManual()!.transform.position;
+        _check($"Put down, the clipboard goes back to the blanket: {(now - _hung).magnitude} m off", (now - _hung).magnitude < 0.01f);
+        _view!.enabled = true;
+    }
+
+    private bool IsClipboardInItsPlace()
+    {
+        Transform manual = DeskItem.FindManual()!.transform;
+        return (manual.position - _home).magnitude < 0.001f && Quaternion.Angle(manual.rotation, _homeTurn) < 0.1f;
+    }
+
+    private bool HasPadlock()
+    {
+        Interactable? cloth = _director.Blanket == null ? null : _director.Blanket.GetComponentInChildren<Interactable>();
+        return cloth != null && cloth.cursorOverride != null && cloth.cursorOverride.name == "Lock";
+    }
+
     private void CheckFirstMission()
     {
         ArtilleryComputer computer = Computer;
-        _check("Mission 1 covers the computer", GameState.CurrentStory?.Computer == ComputerState.Covered && _director.Canvas != null);
+        _check("Mission 1 throws a blanket over the computer", GameState.CurrentStory?.Computer == ComputerState.Covered && _director.Blanket != null);
         _check("Mission 1 is calm", GameState.Conditions.IsCalm);
-        _check("The canvas stops clicks on Calculate", _director.Canvas != null && IsBlocked(computer, _director.Canvas.transform));
+        _check("The blanket stops clicks on Calculate", _director.Blanket != null && IsBlocked(computer, _director.Blanket.transform));
         _check("The covered computer has no E prompt", !HasPrompt(ComputerZone(computer)));
         _check("Our own station still has one", _station.Trigger != null && HasPrompt(_station.Trigger));
         _check($"The clipboard has the sheet on working by hand: {Sheet()}", Sheet() == "by-hand.jpg");
         _check("Its own words are gone", !HasItsWords());
+        _hung = DeskItem.FindManual()!.transform.position;
+        _check($"The clipboard hangs on the blanket, {(_hung - _home).magnitude} m from its place", !IsClipboardInItsPlace());
+        _check("The blanket shows a padlock under the cursor", HasPadlock());
+        _check("The game's own sheet is there to hide", _gameSheet != null);
+        _check("The game's own sheet is hidden", _gameSheet != null && !_gameSheet.enabled);
 
         _elevationShown = computer.elevationOdometer.targetNumber;
         computer.rangeDial.accumulatedValue = Range;
         computer.OnCalculateButtonPressed();
-        _check("Calculate does nothing under canvas", computer.elevationOdometer.targetNumber == _elevationShown);
+        _check("Calculate does nothing under the blanket", computer.elevationOdometer.targetNumber == _elevationShown);
     }
 
     private const float Range = 10;
 
     private void CheckDelivery()
     {
-        _check("Mission 4 delivers the computer", GameState.CurrentStory?.Computer == ComputerState.Working && _director.Canvas == null);
+        _check("Mission 4 delivers the computer", GameState.CurrentStory?.Computer == ComputerState.Working && _director.Blanket == null);
         _check("It has its E prompt again", HasPrompt(ComputerZone(Computer)));
         _check($"The clipboard has its own sheet again: {Sheet()}", Sheet() != "by-hand.jpg" && HasItsWords());
         _check("Mission 4 has wind", !GameState.Conditions.IsCalm);
+        _check("Mission 4 has the Earth's turning", GameState.Conditions.EarthRotation);
+        _check("The clipboard is back on the computer", IsClipboardInItsPlace());
+        _check("The game's own sheet is drawn again", _gameSheet != null && _gameSheet.enabled);
     }
 
     private void CheckWreckage()
@@ -166,10 +238,16 @@ internal sealed class StoryChecks
         // The teleprinter takes half a minute over a message and keeps every one on the paper, so it is read last.
         string paper = OrdersPrinter.FindPrinter()._currentFullRich ?? "";
         _check("High Command reported the damage", paper.Contains("A REPAIR CARD IS IN REQUISITIONS", StringComparison.Ordinal));
-        _check("Without the story nothing covers the computer", GameState.CurrentStory == null && _director.Canvas == null && _director.Wreckage == null);
+        _check("Without the story nothing covers the computer", GameState.CurrentStory == null && _director.Blanket == null && _director.Wreckage == null);
         _check("Without the story it has its E prompt", HasPrompt(ComputerZone(Computer)));
         _check("Without the story the clipboard is as it was", Sheet() != "by-hand.jpg" && HasItsWords());
+        _check("Without the story the clipboard is on the computer", IsClipboardInItsPlace());
         GameState.StoryNumberForTest = 0;
+        if (_gameSheet != null)
+        {
+            _gameSheet.gameObject.SetActive(false);
+        }
+
         if (_view != null)
         {
             UnityEngine.Object.Destroy(_view.gameObject);

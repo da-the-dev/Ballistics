@@ -30,6 +30,20 @@ public sealed class Notebook
 
     public void GoTo(int spread) => Spread = Math.Clamp(spread, 0, SpreadCount - 1);
 
+    /// <summary>The spread one page turn on from where the book is open, or null past either cover.</summary>
+    /// <param name="step">1 turns forwards, -1 back.</param>
+    /// <param name="hasSecondNotes">False passes over the second spread of notes, which is blank on a calm day.</param>
+    public int? Neighbour(int step, bool hasSecondNotes)
+    {
+        int next = Spread + step;
+        if (!hasSecondNotes && next == 1)
+        {
+            next += step;
+        }
+
+        return next >= 0 && next < SpreadCount ? next : null;
+    }
+
     /// <summary>The first spread behind a tab.</summary>
     public static int SpreadOfTab(int tab) => tab == 0 ? 0 : NotesSpreads + ((tab - 1) * SpreadsPerShell);
 

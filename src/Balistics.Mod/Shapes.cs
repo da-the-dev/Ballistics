@@ -26,8 +26,8 @@ internal sealed class Shapes
         ["steel"] = ("Artistic METALIC", new Color(0.56f, 0.56f, 0.53f)),
         ["red"] = ("Artistic Interaction Red", new Color(0.68f, 0.24f, 0.18f)),
         ["wood"] = ("Wood Tileing Tabletop", new Color(0.43f, 0.29f, 0.19f)),
-        // The game's tarps wear this.
-        ["canvas"] = ("Artistic Paper", new Color(0.45f, 0.42f, 0.32f)),
+        // The game's tarps and dust sheets wear this.
+        ["cloth"] = ("Artistic Paper", new Color(0.80f, 0.76f, 0.66f)),
     };
 
     // Surfaces of our own: colour, how metal and how smooth.
@@ -38,7 +38,6 @@ internal sealed class Shapes
         ["ivory_dim"] = (new Color(0.55f, 0.52f, 0.46f), 0, 0.3f),
         ["pointer"] = (new Color(1.00f, 0.80f, 0.34f), 0.6f, 0.65f),
         ["pointer_red"] = (new Color(0.95f, 0.34f, 0.22f), 0.3f, 0.6f),
-        ["rope"] = (new Color(0.63f, 0.53f, 0.38f), 0, 0.05f),
     };
 
     // Held close to the eye, the computer's glossy enamel glares over our lettering, so ours is a little duller.
@@ -52,7 +51,6 @@ internal sealed class Shapes
     private readonly GameObject _textTemplate;
     private readonly Dictionary<(Color, float, float), Material> _paints = new();
     private Material? _enamel;
-    private Material? _canvas;
 
     /// <param name="surface">A material from the game to copy.</param>
     /// <param name="textTemplate">One of the game's printed labels, for its font.</param>
@@ -116,12 +114,7 @@ internal sealed class Shapes
                 return Paint(borrowed.Plain);
             }
 
-            return name switch
-            {
-                "enamel" => Duller(material),
-                "canvas" => Khaki(material, borrowed.Plain),
-                _ => material,
-            };
+            return name == "enamel" ? Duller(material) : material;
         }
 
         (Color colour, float metal, float smooth) = OwnSurfaces[name];
@@ -141,17 +134,6 @@ internal sealed class Shapes
         // Chosen so that a sheet is on average the colour our flat paper was, which the small print was set for.
         Color tint = new(0.903f * shade, 0.876f * shade, 0.806f * shade);
         return Textured("Raw Paper", tint, Vector2.one, Vector2.zero, plain);
-    }
-
-    private Material Khaki(Material source, Color tint)
-    {
-        if (_canvas == null)
-        {
-            _canvas = new Material(source) { name = "Balistics paint" };
-            _canvas.SetColor("_BaseColor", tint);
-        }
-
-        return _canvas;
     }
 
     private Material Duller(Material source)
@@ -374,6 +356,12 @@ internal sealed class Shapes
         }
 
         label.fontSize = letterSize * TextScale * 10;
+        if (font == null)
+        {
+            // The manual also squeezes its letters, until the wide ones run into each other on a short label.
+            label.characterSpacing = 0;
+        }
+
         label.text = text;
         return label;
     }
@@ -399,6 +387,8 @@ internal sealed class Shapes
         text.textWrappingMode = TextWrappingModes.NoWrap;
         text.overflowMode = TextOverflowModes.Overflow;
         text.color = color;
+        // The manual's text nudges pairs of letters together, which spoils the even spacing of a typewriter.
+        text.fontFeatures.Clear();
         text.text = "";
         label.SetActive(true);
         return text;

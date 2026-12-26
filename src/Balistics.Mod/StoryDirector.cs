@@ -1,20 +1,27 @@
 using Balistics.Core;
 using Il2Cpp;
+using Il2CppInterop.Runtime;
 using Il2CppTMPro;
 using UnityEngine;
 
 namespace Balistics.Mod;
 
 /// <summary>
-/// Puts what the story says onto the game's computer: under canvas, wrecked, or as the game has it. The game keeps the
+/// Puts what the story says onto the game's computer: under a blanket, wrecked, or as the game has it. The game keeps the
 /// computer from one mission to the next, so whatever is put up here is taken down again.
 /// </summary>
 internal sealed class StoryDirector
 {
+    /// <summary>The computer's clipboard while it hangs on the blanket, and where it came from.</summary>
+    private sealed record Hung(PickUpZoomTarget Manual, Vector3 Position, Quaternion Rotation);
+
     private const string BrokenStatePath = "Balistic Calculator Breaker/Broken state";
 
-    // The game's layer for things that stop the cursor.
-    private const string CursorBlockerLayer = "CursorRaycastBlocker";
+    // As the game's own dust sheet over the requisition console: its layer, and the padlock it shows under the cursor.
+    private const int CoverLayer = 8;
+    private const string PadlockCursor = "Lock";
+    // The first missions' scene lays a sheet of its own over the top of the computer, which would poke through ours.
+    private const string GameSheet = "windage tarp";
 
     private static readonly Color Ink = new(0.09f, 0.07f, 0.05f);
     private static readonly Color Red = new(0.55f, 0.17f, 0.13f);
@@ -25,11 +32,13 @@ internal sealed class StoryDirector
     private readonly List<GameObject> _hiddenFromManual = new();
     private List<(Renderer Part, Material Before)>? _manualPaper;
     private Texture2D? _byHand;
-    private GameObject? _canvas;
+    private readonly List<Renderer> _hiddenSheets = new();
+    private GameObject? _blanket;
+    private Hung? _hung;
     private GameObject? _wreckage;
     private bool _isStationOff;
 
-    public GameObject? Canvas => _canvas;
+    public GameObject? Blanket => _blanket;
 
     public GameObject? Wreckage => _wreckage;
 
@@ -44,33 +53,35 @@ internal sealed class StoryDirector
         }
 
         ComputerState state = story?.Computer ?? ComputerState.Working;
-        ShowCanvas(computer.transform, state == ComputerState.Covered);
+        ShowBlanket(computer.transform, state == ComputerState.Covered);
+        ShowGameSheet(state != ComputerState.Covered);
+        HangClipboard(state == ComputerState.Covered);
         ShowWreckage(computer.transform, state == ComputerState.Broken);
         SwitchStation(computer.transform, state != ComputerState.Covered);
         ShowHandSheet(story is { TeachesTheHandMethod: true });
         RepairCard.Update(story is { OffersRepair: true });
     }
 
-    private void ShowCanvas(Transform computer, bool isShown)
+    private void ShowBlanket(Transform computer, bool isShown)
     {
         if (!isShown)
         {
-            if (_canvas != null)
+            if (_blanket != null)
             {
-                UnityEngine.Object.Destroy(_canvas);
+                UnityEngine.Object.Destroy(_blanket);
             }
 
-            _canvas = null;
+            _blanket = null;
             return;
         }
 
-        if (_canvas == null)
+        if (_blanket == null)
         {
-            _canvas = BuildCanvas(computer);
+            _blanket = BuildBlanket(computer);
         }
     }
 
-    private static GameObject? BuildCanvas(Transform computer)
+    private static GameObject? BuildBlanket(Transform computer)
     {
         Shapes? shapes = DeskItem.MakeShapes(out GameObject? template);
         if (shapes == null)
@@ -78,30 +89,131 @@ internal sealed class StoryDirector
             return null;
         }
 
-        GameObject canvas = Shapes.Child("Balistics canvas", computer).gameObject;
-        canvas.transform.rotation = Quaternion.identity;
-        BunkerModels.Add("canvas", "Canvas", canvas.transform, shapes);
-        int layer = LayerMask.NameToLayer(CursorBlockerLayer);
-        foreach (MeshFilter cloth in canvas.GetComponentsInChildren<MeshFilter>())
+        GameObject blanket = Shapes.Child("Balistics blanket", computer).gameObject;
+        blanket.transform.rotation = Quaternion.identity;
+        BunkerModels.Add("blanket", "Blanket", blanket.transform, shapes);
+        Texture2D? padlock = FindPicture(PadlockCursor);
+        foreach (MeshFilter cloth in blanket.GetComponentsInChildren<MeshFilter>())
         {
-            cloth.gameObject.layer = layer;
+            cloth.gameObject.layer = CoverLayer;
             cloth.gameObject.AddComponent<MeshCollider>().sharedMesh = cloth.sharedMesh;
+            if (padlock != null)
+            {
+                Interactable locked = cloth.gameObject.AddComponent<Interactable>();
+                locked.cursorOverride = padlock;
+                locked.promptText = "";
+            }
         }
 
-        foreach (PropMarker marker in BunkerModels.Markers("canvas"))
+        foreach (PropMarker marker in BunkerModels.Markers("blanket").Where(marker => marker.Prop == "notice"))
         {
-            AddNotice(canvas.transform, marker, shapes);
+            AddNotice(blanket.transform, marker, shapes);
         }
 
         UnityEngine.Object.Destroy(template);
-        return canvas;
+        return blanket;
     }
 
-    // High Command's note, pinned to the canvas. The marker's main axis points out of the paper, at the reader, and
-    // its side axis up the paper.
-    private static void AddNotice(Transform canvas, PropMarker marker, Shapes shapes)
+    private static Texture2D? FindPicture(string name)
     {
-        Transform notice = Shapes.Child("Notice", canvas);
+        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<Texture2D>()))
+        {
+            if (found.name == name)
+            {
+                return found.Cast<Texture2D>();
+            }
+        }
+
+        return null;
+    }
+
+    // Only its drawing is switched off, so that the game's own mission steps find it as they left it.
+    private void ShowGameSheet(bool isShown)
+    {
+        if (isShown)
+        {
+            foreach (Renderer sheet in _hiddenSheets)
+            {
+                if (sheet != null)
+                {
+                    sheet.enabled = true;
+                }
+            }
+
+            _hiddenSheets.Clear();
+            return;
+        }
+
+        // Looked for each time, because the mission's scene can arrive after ours.
+        GameObject found = GameObject.Find(GameSheet);
+        Renderer? renderer = found == null ? null : found.GetComponent<Renderer>();
+        if (renderer != null && renderer.enabled)
+        {
+            renderer.enabled = false;
+            _hiddenSheets.Add(renderer);
+        }
+    }
+
+    // The computer's clipboard would be under the blanket, so it hangs on the front of it meanwhile.
+    private void HangClipboard(bool isOnBlanket)
+    {
+        // A reloaded scene brings a new clipboard, already in its own place.
+        if (_hung != null && _hung.Manual == null)
+        {
+            _hung = null;
+            DeskItem.ManualHomeRotation = null;
+        }
+
+        if (isOnBlanket == (_hung != null))
+        {
+            return;
+        }
+
+        PickUpZoomTarget? manual = _hung?.Manual ?? DeskItem.FindManual();
+        if (manual == null || manual.IsHeld || manual.IsMoving)
+        {
+            return;
+        }
+
+        if (!isOnBlanket)
+        {
+            manual.transform.localPosition = _hung!.Position;
+            manual.transform.localRotation = _hung.Rotation;
+            _hung = null;
+            DeskItem.ManualHomeRotation = null;
+        }
+        else
+        {
+            Transform? paper = manual.transform.Find("Paper mesh");
+            PropMarker? place = BunkerModels.Markers("blanket").FirstOrDefault(marker => marker.Prop == "clipboard");
+            if (_blanket == null || paper == null || place == null)
+            {
+                return;
+            }
+
+            _hung = new Hung(manual, manual.transform.localPosition, manual.transform.localRotation);
+            DeskItem.ManualHomeRotation = _hung.Rotation;
+
+            // On the computer it hangs upright, facing the player. Here it leans back with the cloth.
+            Transform blanket = _blanket.transform;
+            Vector3 upright = blanket.TransformDirection(Vector3.right);
+            Vector3 leaning = blanket.TransformDirection(BunkerModels.ToUnity(place.Main));
+            Quaternion lean = Quaternion.FromToRotation(upright, leaning);
+            Vector3 middle = paper.GetComponent<Renderer>().bounds.center;
+            manual.transform.position = blanket.TransformPoint(BunkerModels.ToUnity(place.Position))
+                + (lean * (manual.transform.position - middle));
+            manual.transform.rotation = lean * manual.transform.rotation;
+        }
+
+        // The game puts a picked-up clipboard back where it last noted it was.
+        manual.CaptureOriginalState();
+    }
+
+    // High Command's note, pinned to the blanket. The marker's main axis points out of the paper, at the reader, and
+    // its side axis up the paper.
+    private static void AddNotice(Transform blanket, PropMarker marker, Shapes shapes)
+    {
+        Transform notice = Shapes.Child("Notice", blanket);
         notice.localPosition = BunkerModels.ToUnity(marker.Position);
         notice.localRotation =
             Quaternion.LookRotation(-BunkerModels.ToUnity(marker.Main), BunkerModels.ToUnity(marker.Side));
@@ -160,7 +272,7 @@ internal sealed class StoryDirector
         _wreckage = copy;
     }
 
-    // Under canvas there is nothing to stand at, so the floor in front that brings up the E prompt is switched off. It
+    // Under the blanket there is nothing to stand at, so the floor in front that brings up the E prompt is switched off. It
     // is switched back on only if it was this that switched it off.
     private void SwitchStation(Transform computer, bool isOn)
     {

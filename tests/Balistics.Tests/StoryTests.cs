@@ -25,6 +25,16 @@ public class StoryTests
         Assert.Equal(number == 1, mission.TeachesTheHandMethod);
     }
 
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(5, true)]
+    [InlineData(9, true)]
+    public void The_turning_of_the_Earth_comes_in_after_the_wind(int number, bool isThere)
+    {
+        Assert.Equal(isThere, Story.For(Story.CampaignId, number, isRepaired: false)?.HasEarthRotation);
+    }
+
     [Fact]
     public void A_paid_repair_fixes_the_computer_after_the_gorge()
     {

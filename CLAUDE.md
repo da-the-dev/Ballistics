@@ -18,7 +18,7 @@ the design is in [PLAN.md](PLAN.md).
 - `DeskItem` turns a copy of the manual into something to pick up; the notebook and calculator are two. What a click
   hits is worked out in Core (`CalculatorLayout`, `CardLayout`), from the same numbers the models are built with. The
   calculator's design file is `../design/calculator-review.blend`. Never commit it.
-- `tools/models/build.py` models the desk, calculator, holder, peg and the story's canvas (shape in `canvas.py`). Run `export.py` after changing it.
+- `tools/models/build.py` models the desk, calculator, holder, peg and the story's blanket. Run `export.py` after changing it. `blanket.py` is numbers written by `../design/blanket/drape.py`, which lets the cloth fall in Blender.
   `MeshFileTests` holds the exported file to `CalculatorLayout`.
 - The mod borrows the game's materials and props by name (`Shapes.Surface`, `GameProps`). After a game update, look
   for "Not found in the game" in the log.

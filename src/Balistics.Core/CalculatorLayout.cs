@@ -51,7 +51,7 @@ public static class CalculatorLayout
     public const double DialRadius = 0.0205;
 
     /// <summary>The angle a dial is read at.</summary>
-    public const double DialViewAngle = 50;
+    public const double DialViewAngle = 32;
 
     public static double LeverX(int lever) => UnitsLeverX - (lever * Pitch);
 

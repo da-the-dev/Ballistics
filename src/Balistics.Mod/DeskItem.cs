@@ -291,7 +291,7 @@ internal abstract class DeskItem
         GameObject item = UnityEngine.Object.Instantiate(manual.gameObject, manual.transform.parent, false);
         item.name = Name;
         item.transform.localPosition = RestingPlace;
-        item.transform.localRotation = manual.transform.localRotation;
+        item.transform.localRotation = ManualHomeRotation ?? manual.transform.localRotation;
         item.transform.localScale = Vector3.one * RestingSize;
 
         GameObject text = UnityEngine.Object.Instantiate(manual.transform.Find(TextName).gameObject);
@@ -352,6 +352,9 @@ internal abstract class DeskItem
     }
 
     /// <summary>The game's calculator manual, which the items are copies of.</summary>
+    /// <summary>How the manual is turned in its own place, while story mode has it hanging elsewhere.</summary>
+    public static Quaternion? ManualHomeRotation { get; set; }
+
     public static PickUpZoomTarget? FindManual()
     {
         foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<PickUpZoomTarget>()))

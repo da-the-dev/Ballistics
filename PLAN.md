@@ -99,10 +99,11 @@ consoles that holds the view on it.
 The desk and calculator are modelled by `tools/models/build.py` and wear the game's own materials. The lamp, pencils,
 compass, coffee can and bolts are the game's, copied while it runs, so the mod carries none of the game's files.
 
-**The story,** off by default (`Story.cs` has the rules). The computer is under canvas for the first three missions,
-and mission 1 is calm and teaches the book and the crank. It arrives for mission 4, the first with a counter-battery
+**The story,** off by default (`Story.cs` has the rules). The computer is under a blanket for the first three
+missions. Working by hand comes in one idea at a time: mission 1 is calm and teaches the book and the crank, mission 2
+adds wind, and mission 3 the Earth's rotation. It arrives for mission 4, the first with a counter-battery
 timer. The game breaks it in The Gorge, and from mission 8 it stays broken until a repair card is bought for 70
-requisition points. Hand-worked missions after the first have wind.
+requisition points.
 
 The story puts its own things on the computer and copies the game's smoke and sparks, so the game never counts the
 computer as broken or saves it so. The repair card is a copy of a game punchcard that the mod redeems itself and keeps

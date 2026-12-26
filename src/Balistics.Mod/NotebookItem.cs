@@ -299,10 +299,10 @@ internal sealed class NotebookItem : DeskItem
         if (isPressed && !press.IsSelecting && gesture == NotebookGesture.TurnPage)
         {
             _press = null;
-            int next = _book.Spread + (press.IsLeft ? -1 : 1);
-            if (next >= 0 && next < _book.SpreadCount)
+            int? next = _book.Neighbour(press.IsLeft ? -1 : 1, HasWindNotes);
+            if (next != null)
             {
-                StartTurn(next, isDragged: true);
+                StartTurn(next.Value, isDragged: true);
             }
 
             return;
@@ -373,13 +373,15 @@ internal sealed class NotebookItem : DeskItem
 
         if (keyboard.rightArrowKey.wasPressedThisFrame)
         {
-            TurnTo(_book.Spread + 1);
+            TurnTo(_book.Neighbour(1, HasWindNotes) ?? _book.Spread);
         }
         else if (keyboard.leftArrowKey.wasPressedThisFrame)
         {
-            TurnTo(_book.Spread - 1);
+            TurnTo(_book.Neighbour(-1, HasWindNotes) ?? _book.Spread);
         }
     }
+
+    private static bool HasWindNotes => NotebookText.HasWindNotes(GameState.Mode, GameState.Conditions);
 
     private void StartTurn(int to, bool isDragged)
     {
@@ -461,6 +463,12 @@ internal sealed class NotebookItem : DeskItem
 
     private void ShowSpread()
     {
+        // The book may have been left open at the wind pages before a calm day.
+        if (_book.Spread == 1 && !HasWindNotes)
+        {
+            _book.GoTo(0);
+        }
+
         int tab = Notebook.TabOfSpread(_book.Spread);
         _model!.HideLeaf();
         _model.SetPages(TextOf(_book.LeftPage(_book.Spread)), TextOf(_book.RightPage(_book.Spread)));
