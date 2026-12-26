@@ -20,6 +20,7 @@ internal sealed class NotebookItem : DeskItem
     private readonly Notebook _book = new(ShellCatalog.All.Select(shell => shell.Id));
     private NotebookModel? _model;
     private bool _wantsOpen;
+    private bool _hasBeenOpened;
     private float _open;
     private bool _wasHeld;
     private Turn? _turn;
@@ -82,16 +83,11 @@ internal sealed class NotebookItem : DeskItem
 
     /// <summary>Call every frame.</summary>
     /// <param name="isAvailable">True while a mission runs.</param>
-    public void Update(bool isAvailable, bool keyPressed)
+    public void Update(bool isAvailable)
     {
         if (!Prepare(isAvailable))
         {
             return;
-        }
-
-        if (keyPressed)
-        {
-            PressKey();
         }
 
         HandleMouse();
@@ -109,26 +105,19 @@ internal sealed class NotebookItem : DeskItem
         }
     }
 
-    public void PressKey()
-    {
-        if (IsHeld)
-        {
-            PutBack();
-        }
-        else if (IsBuilt && !IsMoving && !IsPlayerBusy())
-        {
-            PickUp();
-            _wantsOpen = true;
-        }
-    }
-
+    // A book that has been read before opens by itself, where it was left. The first time, the player gets the cover.
     public override void PickUp()
     {
         ShowSpread();
         base.PickUp();
+        _wantsOpen = _hasBeenOpened;
     }
 
-    public void Open() => _wantsOpen = true;
+    public void Open()
+    {
+        _wantsOpen = true;
+        _hasBeenOpened = true;
+    }
 
     public override void PutBack()
     {
@@ -481,7 +470,7 @@ internal sealed class NotebookItem : DeskItem
     private void AnimateOpening()
     {
         // Esc puts the book down through the game's own code, so watch for that too. On its way up the book isn't
-        // held yet, and F7 has already asked for it to open.
+        // held yet, though a book that was read before has already been asked to open.
         bool isHeld = IsHeld;
         if (_wasHeld && !isHeld)
         {

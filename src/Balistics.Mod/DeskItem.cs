@@ -24,7 +24,6 @@ internal abstract class DeskItem
 {
     private const string ManualName = "Operating Manual_Balistic Calculator Variant";
     private const string TextName = "Manual section 1 (TMP)";
-    private const string ConsoleLock = "CameraZoneTrigger:";
 
     private GameObject? _item;
     private GameObject? _holder;
@@ -206,21 +205,6 @@ internal abstract class DeskItem
     /// <param name="pageSpace">The item's own space: x right, y up and z away from the reader.</param>
     /// <param name="stand">Where to build what stays behind, already placed and turned.</param>
     protected abstract GameObject BuildContents(Transform pageSpace, Transform stand, Shapes shapes);
-
-    /// <summary>True while the player is in a menu, a cutscene or holding something else.</summary>
-    protected static bool IsPlayerBusy()
-    {
-        InteractionLockBroker broker = InteractionLockBroker.FindOrNull();
-        if (broker == null)
-        {
-            return false;
-        }
-
-        // Standing at a console holds a lock too, and that is just where these are wanted.
-        string labels = broker.GetActiveLockLabels() ?? "";
-        int consoles = labels.Split(ConsoleLock).Length - 1;
-        return broker.ActiveRequestCount > consoles;
-    }
 
     /// <summary>Where the cursor meets the flat surface facing the reader at this transform, in its own space.</summary>
     protected bool TryFindOn(Transform surface, Vector2 screen, out Vector2 point)

@@ -42,10 +42,10 @@ internal sealed class SelfTestRunner
         // Each step waits for the seconds before it, so that animations can finish.
         _steps.Enqueue((0, Run));
         _steps.Enqueue((1, PickUp));
-        _steps.Enqueue((2, () => Check("The first press picks the book up closed", _notebook.IsHeld && !_notebook.IsOpen)));
+        _steps.Enqueue((2, () => Check("The first time, the book is picked up closed", _notebook.IsHeld && !_notebook.IsOpen)));
         _steps.Enqueue((0.1f, () => Screenshot("closed")));
         _steps.Enqueue((1, _notebook.Open));
-        _steps.Enqueue((2, () => Check("The second opens it at the notes", _notebook.IsOpen && _notebook.Spread == 0)));
+        _steps.Enqueue((2, () => Check("It opens at the notes", _notebook.IsOpen && _notebook.Spread == 0)));
         _steps.Enqueue((0.1f, () => Screenshot("notes")));
         _steps.Enqueue((1, () => _notebook.TurnTo(Notebook.SpreadOfTab(11))));
         _steps.Enqueue((0.2f, () => Screenshot("turning")));
@@ -64,10 +64,10 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, _notebook.PutBack));
         _steps.Enqueue((0.1f, PressRealConsole));
         _steps.Enqueue((2, () => Check("The book goes back closed", !_notebook.IsHeld && !_notebook.IsOpen)));
-        _steps.Enqueue((0.1f, _notebook.PressKey));
-        _steps.Enqueue((3, () => Check("The key opens it where it was", _notebook.IsOpen && _notebook.Spread == 33)));
-        _steps.Enqueue((0.1f, _notebook.PressKey));
-        _steps.Enqueue((2, () => Check("The key puts it back", !_notebook.IsHeld)));
+        _steps.Enqueue((0.1f, _notebook.PickUp));
+        _steps.Enqueue((3, () => Check("Picked up again, it opens where it was", _notebook.IsOpen && _notebook.Spread == 33)));
+        _steps.Enqueue((0.1f, _notebook.PutBack));
+        _steps.Enqueue((2, () => Check("It goes back again", !_notebook.IsHeld)));
         _steps.Enqueue((0.1f, FillCardFromBook));
         _steps.Enqueue((0.5f, _calculator.PickUp));
         _steps.Enqueue((2, () => Check("The calculator is picked up", _calculator.IsHeld)));

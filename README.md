@@ -29,8 +29,7 @@ in a brass holder), a crank calculator and a gunnery guide.
 | To | Do this |
 |---|---|
 | Pick it up | Click it |
-| Open it | Click it again |
-| Do both at once, or put it back | F7 |
+| Open it | Click it again. After the first time, it opens by itself when you pick it up |
 | Turn a page | Drag it sideways, or use the left and right arrow keys |
 | Copy to your clipboard | Click a line, or drag up or down over several. A pencil and a frame mark the lines you can copy |
 | Jump to a shell or the notes | Click the tab |
@@ -86,7 +85,6 @@ The settings are in the `Balistics` section of `UserData/MelonPreferences.cfg`, 
 | `AirEffect` | 3 | How hard air and wind act on shells, from 1 to 5. 1 is a real 800 mm shell, which wind hardly moves. 5 is double the drag of 3 |
 | `RealFlightTime` | false | False keeps the game's flight time at each charge's maximum range. True is about twice as long at long range, and missions weren't timed for it |
 | `Latitude` | 50 | Degrees north, for Earth rotation |
-| `FiringTableKey` | F7 | Key that picks up the notebook or puts it back |
 
 ## Setup
 

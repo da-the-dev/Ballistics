@@ -1,9 +1,8 @@
 using Balistics.Core;
 using MelonLoader;
 using MelonLoader.Preferences;
-using UnityEngine.InputSystem;
 
-[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.6.1", "Balistics contributors")]
+[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.6.2", "Balistics contributors")]
 // The names MelonLoader prints in Latest.log: developer first, then game.
 [assembly: MelonGame("Iron Nest", "Iron Nest Heavy Turret Simulator")]
 // The patches are applied by hand, after checking for a mod that patches the same methods.
@@ -20,7 +19,6 @@ public sealed class BalisticsMelon : MelonMod
     private MelonPreferences_Entry<int>? _airEffect;
     private MelonPreferences_Entry<bool>? _realFlightTime;
     private MelonPreferences_Entry<double>? _latitude;
-    private MelonPreferences_Entry<Key>? _tableKey;
     private readonly HandCard _card = new();
     private NotebookItem? _notebook;
     private CalculatorItem? _calculator;
@@ -68,7 +66,6 @@ public sealed class BalisticsMelon : MelonMod
             description: "True gives physical flight times, about twice the game's. Mission timers were not made for them.");
         _latitude = category.CreateEntry(
             "Latitude", 50.0, description: "Degrees north, for Earth rotation in Full mode.");
-        _tableKey = category.CreateEntry("FiringTableKey", Key.F7, description: "Picks up the firing table notebook, or puts it back.");
         GameState.UsedInRun = category.CreateEntry("UsedSinceRunStart", false, is_hidden: true);
 
         _mode.OnEntryValueChanged.Subscribe((_, _) => ApplySettings());
@@ -115,7 +112,7 @@ public sealed class BalisticsMelon : MelonMod
 #if SELFTEST
         _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card, _guide, _station);
 #endif
-        LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Mode: {_mode!.Value}. Air effect: {GameState.AirEffect}. Notebook: {_tableKey!.Value}.");
+        LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Mode: {_mode!.Value}. Air effect: {GameState.AirEffect}.");
     }
 
     public override void OnUpdate()
@@ -147,14 +144,11 @@ public sealed class BalisticsMelon : MelonMod
         _selfTest?.Update();
 #endif
 
-        Keyboard keyboard = Keyboard.current;
-        bool keyPressed =
-            keyboard != null && _tableKey!.Value != Key.None && keyboard[_tableKey.Value].wasPressedThisFrame;
         bool isAvailable = _isEnabled && GameState.Mission.Length > 0 && !GameState.InMultiplayer;
 #if SELFTEST
         isAvailable = true;
 #endif
-        _notebook!.Update(isAvailable, keyPressed);
+        _notebook!.Update(isAvailable);
         _calculator!.Update(isAvailable);
         _guide!.Update(isAvailable);
         _station!.Update(isAvailable);
