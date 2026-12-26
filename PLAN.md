@@ -111,6 +111,12 @@ out of what is saved.
 Agreed next: **jamming.** While a counter-battery timer runs, near misses bend levers. A hit the Nest survives breaks
 the machine. It can be switched off.
 
+**Shelved, liked by the owner: harsher weather,** as a difficulty setting.
+
+- A wind shift: High Command warns of a front, then sends the new wind partway through the mission, so settings
+  already worked out go stale.
+- A gale of about 15 to 22 m/s. Check each mission's targets first, because a headwind could put one beyond reach.
+
 ### 5. High-angle fire
 
 Past the peak, more elevation means less range. The computer returns the low
