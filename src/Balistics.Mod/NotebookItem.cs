@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 namespace Balistics.Mod;
 
 /// <summary>
-/// The firing table as a book by the artillery computer. One click picks it up and a second opens it. Pages are
+/// The firing table as a book on the gunnery desk. One click picks it up and a second opens it. Pages are
 /// dragged over sideways, dragging up or down copies lines to the clipboard, tabs jump to a shell, and a click beside
 /// the book puts it back.
 /// </summary>
@@ -24,6 +24,8 @@ internal sealed class NotebookItem : DeskItem
     private bool _wasHeld;
     private Turn? _turn;
     private Press? _press;
+    // True while a line is framed only because the cursor is on it.
+    private bool _isHoverFramed;
 
     /// <param name="card">A row clicked in the book is written on this card.</param>
     public NotebookItem(MelonLogger.Instance log, HandCard card)
@@ -163,8 +165,11 @@ internal sealed class NotebookItem : DeskItem
         Log.Msg("The notebook is in its holder, to the right of the artillery computer.");
     }
 
-    // A hand over what can be clicked, and arrows while a page or a selection is being dragged.
-    private Pointer PointerAt(Vector2 point)
+    /// <summary>
+    /// A pencil over a line that can be copied, as over the teleprinters, a hand over what turns or opens, and arrows
+    /// while a page or a selection is being dragged.
+    /// </summary>
+    public Pointer PointerAt(Vector2 point)
     {
         if (_turn != null)
         {
@@ -173,7 +178,7 @@ internal sealed class NotebookItem : DeskItem
 
         if (_press != null)
         {
-            return _press.IsSelecting ? Pointer.DragUpDown : Pointer.Hand;
+            return _press.IsSelecting ? Pointer.DragUpDown : Pointer.Pencil;
         }
 
         if (!IsOpen)
@@ -181,9 +186,55 @@ internal sealed class NotebookItem : DeskItem
             return NotebookLayout.HitsClosedBook(point.x, point.y) ? Pointer.Hand : Pointer.Normal;
         }
 
+        if (TryFindLine(point, out _, out _, out _))
+        {
+            return Pointer.Pencil;
+        }
+
+        return HitAt(point).Spot == NotebookSpot.Outside ? Pointer.Normal : Pointer.Hand;
+    }
+
+    /// <summary>Frames the line the cursor is on, if a click would copy it.</summary>
+    public void Hover(Vector2 point)
+    {
+        if (IsOpen && _turn == null && _press == null &&
+            TryFindLine(point, out bool isLeft, out string text, out int line))
+        {
+            _model!.ShowSelection(isLeft, text, line, line);
+            _isHoverFramed = true;
+        }
+        else if (_isHoverFramed)
+        {
+            // A press draws its own frame, so only the one the cursor made is taken away.
+            _isHoverFramed = false;
+            if (_press == null)
+            {
+                _model!.HideSelection();
+            }
+        }
+    }
+
+    private NotebookHit HitAt(Vector2 point)
+    {
         int onLeft = Notebook.TabOfSpread(_book.Spread);
-        NotebookHit hit = NotebookLayout.HitOpenBook(point.x, point.y, _book.Tabs.Count, onLeft);
-        return hit.Spot == NotebookSpot.Outside ? Pointer.Normal : Pointer.Hand;
+        return NotebookLayout.HitOpenBook(point.x, point.y, _book.Tabs.Count, onLeft);
+    }
+
+    private bool TryFindLine(Vector2 point, out bool isLeft, out string text, out int line)
+    {
+        NotebookSpot spot = HitAt(point).Spot;
+        isLeft = spot == NotebookSpot.LeftPage;
+        text = "";
+        line = -1;
+        if (spot is not (NotebookSpot.LeftPage or NotebookSpot.RightPage))
+        {
+            return false;
+        }
+
+        NotebookPage page = isLeft ? _book.LeftPage(_book.Spread) : _book.RightPage(_book.Spread);
+        text = TextOf(page);
+        line = NotebookLayout.LineUnder(text, point.y);
+        return NotebookText.CanCopy(page, text, line);
     }
 
     private void HandleMouse()
@@ -195,6 +246,7 @@ internal sealed class NotebookItem : DeskItem
         }
 
         ShowPointer(PointerAt(point));
+        Hover(point);
 
         // The page lies in the parent of the model, which doesn't shift when the book opens.
         if (_turn != null)
@@ -234,8 +286,7 @@ internal sealed class NotebookItem : DeskItem
 
     private void ClickOpenBook(Vector2 point)
     {
-        int onLeft = Notebook.TabOfSpread(_book.Spread);
-        NotebookHit hit = NotebookLayout.HitOpenBook(point.x, point.y, _book.Tabs.Count, onLeft);
+        NotebookHit hit = HitAt(point);
         switch (hit.Spot)
         {
             case NotebookSpot.Tab:

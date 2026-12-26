@@ -56,7 +56,8 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, () => _notebook.TurnTo(1)));
         _steps.Enqueue((1.5f, () => Screenshot("wind")));
         _steps.Enqueue((0.5f, () => _notebook.TurnTo(33)));
-        _steps.Enqueue((1.5f, CopyLines));
+        _steps.Enqueue((1.5f, CheckBookPointers));
+        _steps.Enqueue((0.1f, CopyLines));
         _steps.Enqueue((0.1f, () => Screenshot("selection")));
         _steps.Enqueue((1.5f, CheckCopy));
         _steps.Enqueue((0.1f, _notebook.PutBack));
@@ -150,6 +151,29 @@ internal sealed class SelfTestRunner
     {
         GameState.Mode = BallisticsMode.Full;
         _notebook.PickUp();
+    }
+
+    // Checked in one go, before the next frame reads the real mouse again.
+    private void CheckBookPointers()
+    {
+        // The left page holds HE charge 3, and its seventh line is a row of the table.
+        IReadOnlyList<FiringTableRow> rows = FiringTablePages.Page("HE", 3);
+        string text = NotebookText.Table("HE", 3, rows, withWind: true);
+        float left = (float)(-NotebookLayout.PageWidth / 2);
+        Vector2 onRow = new(left, (float)NotebookLayout.LineY(text, 6));
+        Vector2 onHeading = new(left, (float)NotebookLayout.LineY(text, 2));
+        Check($"A pencil over a row: {_notebook.PointerAt(onRow)}", _notebook.PointerAt(onRow) == Pointer.Pencil);
+        Check($"A hand over the heading: {_notebook.PointerAt(onHeading)}", _notebook.PointerAt(onHeading) == Pointer.Hand);
+        _notebook.Hover(onRow);
+        _notebook.ShowPointer(Pointer.Pencil);
+        bool isPencil = false;
+        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<InteractableRuntimeCursorOverride>()))
+        {
+            InteractableRuntimeCursorOverride ours = found.Cast<InteractableRuntimeCursorOverride>();
+            isPencil |= ours.gameObject.name == "Firing tables" && ours.HasHoverOverride;
+        }
+
+        Check("The game is given the pencil", isPencil);
     }
 
     private void CopyLines()

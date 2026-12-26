@@ -225,7 +225,8 @@ internal sealed class CalculatorItem : DeskItem
         string? note = NoteAt(screen);
         if (note != null)
         {
-            return note.Length > 0 ? Pointer.Hand : Pointer.Normal;
+            // Only a measurement can be taken from the clipboard.
+            return MapMeasurement.Read(note) != null ? Pointer.Pencil : Pointer.Normal;
         }
 
         return ControlAt(screen).Control is CalculatorControl.None or CalculatorControl.Body

@@ -32,7 +32,7 @@ in a brass holder), a crank calculator and a gunnery guide.
 | Open it | Click it again |
 | Do both at once, or put it back | F7 |
 | Turn a page | Drag it sideways, or use the left and right arrow keys |
-| Copy to your clipboard | Click a line, or drag up or down over several |
+| Copy to your clipboard | Click a line, or drag up or down over several. A pencil and a frame mark the lines you can copy |
 | Jump to a shell or the notes | Click the tab |
 | Put it back | Click beside the book, or press Esc |
 

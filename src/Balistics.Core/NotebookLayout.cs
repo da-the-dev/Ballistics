@@ -87,6 +87,13 @@ public static class NotebookLayout
         return (PageHeight / 2) - Margin - (LetterSize(text) * 0.5) - (LinePitch(text) * line);
     }
 
+    /// <summary>The line the cursor is on, or -1 above or below the text.</summary>
+    public static int LineUnder(string text, double y)
+    {
+        int line = LineAt(text, y);
+        return Math.Abs(LineY(text, line) - y) <= LinePitch(text) / 2 ? line : -1;
+    }
+
     /// <summary>The line at this height, or the nearest one above or below the text.</summary>
     public static int LineAt(string text, double y)
     {

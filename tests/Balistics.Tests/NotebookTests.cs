@@ -192,6 +192,21 @@ public class NotebookTests
     }
 
     [Fact]
+    public void Only_lines_that_copy_something_are_marked()
+    {
+        IReadOnlyList<FiringTableRow> rows = FiringTable.Build(Shared, ShellCatalog.Reference, PowderCharge.Spec(3));
+        string text = NotebookText.Table("HE", 3, rows, withWind: true);
+        NotebookPage page = new("HE", 3);
+        int row = NotebookLayout.LineUnder(text, NotebookLayout.LineY(text, 14));
+
+        Assert.Equal(14, row);
+        Assert.True(NotebookText.CanCopy(page, text, row));
+        Assert.False(NotebookText.CanCopy(page, text, NotebookLayout.LineUnder(text, NotebookLayout.LineY(text, 2))));
+        Assert.Equal(-1, NotebookLayout.LineUnder(text, -(NotebookLayout.PageHeight / 2)));
+        Assert.Equal(-1, NotebookLayout.LineUnder(text, NotebookLayout.PageHeight / 2));
+    }
+
+    [Fact]
     public void Copied_notes_keep_their_words()
     {
         Assert.Equal("one\ntwo", NotebookText.Copy(new NotebookPage(null, 1), "one\n\n  two\nthree", 0, 2));

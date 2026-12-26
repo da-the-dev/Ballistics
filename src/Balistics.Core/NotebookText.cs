@@ -181,6 +181,12 @@ public static class NotebookText
     /// <summary>The table row on a line of a page made by <see cref="Table"/>, or less than 0 for its heading.</summary>
     public static int RowOfLine(int line) => line - TableHeadingLines;
 
+    /// <summary>Whether a click on a line would copy anything.</summary>
+    public static bool CanCopy(NotebookPage page, string text, int line)
+    {
+        return line >= 0 && Copy(page, text, line, line).Length > 0;
+    }
+
     /// <summary>A table with a fixed-width column for each number.</summary>
     public static string Table(string shellId, int charge, IReadOnlyList<FiringTableRow> rows, bool withWind)
     {

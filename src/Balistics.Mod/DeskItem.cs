@@ -11,6 +11,7 @@ internal enum Pointer
 {
     Normal,
     Hand,
+    Pencil,
     DragUpDown,
     Drag,
 }
@@ -35,6 +36,7 @@ internal abstract class DeskItem
     private bool _wasPressed;
     private readonly List<InteractableRuntimeCursorOverride> _cursorOverrides = new();
     private Texture2D? _hand;
+    private Texture2D? _pencil;
     private Texture2D? _upDown;
     private Texture2D? _move;
     private Pointer _pointer;
@@ -168,6 +170,7 @@ internal abstract class DeskItem
         Texture2D? picture = pointer switch
         {
             Pointer.Hand => _hand,
+            Pointer.Pencil => _pencil,
             Pointer.DragUpDown => _upDown,
             Pointer.Drag => _move,
             _ => null,
@@ -390,6 +393,10 @@ internal abstract class DeskItem
             {
                 case "openhand":
                     _hand = found.Cast<Texture2D>();
+                    break;
+                // The game's own pencil over teleprinter text, which copies to the clipboard.
+                case "pencil_Dark":
+                    _pencil = found.Cast<Texture2D>();
                     break;
                 case "ns-resize":
                     _upDown = found.Cast<Texture2D>();
