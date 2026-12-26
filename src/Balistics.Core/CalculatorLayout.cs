@@ -1,0 +1,200 @@
+namespace Balistics.Core;
+
+/// <summary>A point or direction in the calculator's own space: x right, y up and z away from the reader.</summary>
+public readonly record struct Point3(double X, double Y, double Z);
+
+public enum CalculatorControl
+{
+    None,
+    Body,
+    Lever,
+    Crank,
+    ShiftKey,
+    ClearTurns,
+    ClearResult,
+    ResultWindow,
+}
+
+/// <summary>What the cursor points at. The lever index only counts for a lever.</summary>
+public readonly record struct CalculatorHit(CalculatorControl Control, int Lever);
+
+/// <summary>
+/// The calculator's measurements in metres, from the model agreed in Blender, and where its controls are. The base
+/// sits at y = 0 and the drum's axis runs left to right.
+/// </summary>
+public static class CalculatorLayout
+{
+    /// <summary>The distance between two levers, and between two dials.</summary>
+    public const double Pitch = 0.0265;
+
+    public const double UnitsLeverX = 0.140;
+    public const double CarriageLeft = UnitsLeverX - ((CrankMachine.ResultDigits + CrankMachine.TurnDigits + 0.55) * Pitch);
+    public const double HousingLeft = CarriageLeft + 0.012;
+    public const double HousingRight = UnitsLeverX + 0.020;
+
+    public const double DrumRadius = 0.062;
+    public const double DrumHeight = 0.086;
+
+    // Angles go up from the reader's side of a drum, in degrees.
+    public const double LeverZeroAngle = 74;
+    public const double LeverStep = 8.6;
+
+    // The digits are printed a little below the lever that points at them.
+    private const double LeverDigitDrop = 3;
+    private const double LeverDigitOffset = 0.0098;
+
+    public const double DialHeight = 0.0316;
+    public const double DialDepth = -0.0755;
+    public const double DialRadius = 0.0205;
+
+    /// <summary>The angle a dial is read at.</summary>
+    public const double DialViewAngle = 50;
+
+    public static double LeverX(int lever) => UnitsLeverX - (lever * Pitch);
+
+    public static double ResultDialX(int place) => UnitsLeverX - (place * Pitch);
+
+    public static double TurnDialX(int place) => UnitsLeverX - ((CrankMachine.ResultDigits + 0.55 + place) * Pitch);
+
+    /// <summary>Where a lever's printed digit is.</summary>
+    public static Point3 LeverDigit(int lever, int digit)
+    {
+        double angle = (LeverZeroAngle - LeverDigitDrop - (digit * LeverStep)) * Math.PI / 180;
+        const double radius = DrumRadius + 0.0004;
+        return new Point3(
+            LeverX(lever) + LeverDigitOffset, DrumHeight + (radius * Math.Sin(angle)), -radius * Math.Cos(angle));
+    }
+
+    /// <summary>A point on a control, where a click would find it.</summary>
+    public static Point3 ControlPoint(CalculatorControl control, int carriage)
+    {
+        double moved = carriage * Pitch;
+        return control switch
+        {
+            CalculatorControl.Crank => new Point3(HousingRight + 0.048, 0.069, -0.068),
+            CalculatorControl.ShiftKey => new Point3(CarriageLeft + 0.012 + moved, 0.012, -0.114),
+            CalculatorControl.ClearTurns => new Point3(CarriageLeft - 0.014 + moved, 0.030, -0.074),
+            CalculatorControl.ClearResult => new Point3(UnitsLeverX + 0.024 + moved, 0.030, -0.074),
+            CalculatorControl.ResultWindow => new Point3(ResultDialX(3) + moved, 0.047, -0.087),
+            _ => new Point3(0, DrumHeight, -DrumRadius),
+        };
+    }
+
+    /// <summary>The nearest control along a ray from the reader's eye.</summary>
+    public static CalculatorHit Hit(Point3 origin, Point3 direction, int carriage)
+    {
+        // The carriage comes first: shifted right, it lies in front of the crank's box.
+        CalculatorHit nearest = Nearest(origin, direction, CarriageBoxes(carriage));
+        if (nearest.Control == CalculatorControl.None)
+        {
+            nearest = Nearest(origin, direction, HousingBoxes());
+        }
+
+        if (nearest.Control != CalculatorControl.None)
+        {
+            return nearest;
+        }
+
+        bool onBody = Entry(
+            origin,
+            direction,
+            new Point3(CarriageLeft - 0.03, -0.03, -0.13),
+            new Point3(HousingRight + 0.09, 0.165, 0.09)) != null;
+        return new CalculatorHit(onBody ? CalculatorControl.Body : CalculatorControl.None, -1);
+    }
+
+    private static CalculatorHit Nearest(
+        Point3 origin, Point3 direction, IEnumerable<(CalculatorControl, int, Point3, Point3)> boxes)
+    {
+        CalculatorHit nearest = new(CalculatorControl.None, -1);
+        double closest = double.MaxValue;
+        foreach ((CalculatorControl control, int lever, Point3 low, Point3 high) in boxes)
+        {
+            double? distance = Entry(origin, direction, low, high);
+            if (distance < closest)
+            {
+                closest = distance.Value;
+                nearest = new CalculatorHit(control, lever);
+            }
+        }
+
+        return nearest;
+    }
+
+    private static IEnumerable<(CalculatorControl, int, Point3, Point3)> HousingBoxes()
+    {
+        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        {
+            double x = LeverX(lever);
+            yield return (
+                CalculatorControl.Lever,
+                lever,
+                new Point3(x - 0.012, 0.075, -(DrumRadius + 0.020)),
+                new Point3(x + 0.0144, 0.153, -0.02));
+        }
+
+        yield return (
+            CalculatorControl.Crank,
+            -1,
+            new Point3(HousingRight + 0.008, DrumHeight - 0.09, -0.095),
+            new Point3(HousingRight + 0.085, DrumHeight + 0.09, 0.095));
+    }
+
+    private static IEnumerable<(CalculatorControl, int, Point3, Point3)> CarriageBoxes(int carriage)
+    {
+        double moved = carriage * Pitch;
+        yield return (
+            CalculatorControl.ShiftKey,
+            -1,
+            new Point3(CarriageLeft - 0.002 + moved, -0.004, -0.122),
+            new Point3(CarriageLeft + 0.026 + moved, 0.028, -0.098));
+        yield return (
+            CalculatorControl.ClearTurns,
+            -1,
+            new Point3(CarriageLeft - 0.026 + moved, 0.012, -0.092),
+            new Point3(CarriageLeft - 0.004 + moved, 0.05, -0.056));
+        yield return (
+            CalculatorControl.ClearResult,
+            -1,
+            new Point3(UnitsLeverX + 0.014 + moved, 0.012, -0.092),
+            new Point3(UnitsLeverX + 0.036 + moved, 0.05, -0.056));
+        // Thin, at the glass. A deeper box would catch a look past it at the wing nut behind its right end.
+        yield return (
+            CalculatorControl.ResultWindow,
+            -1,
+            new Point3(ResultDialX(CrankMachine.ResultDigits - 1) - (Pitch / 2) + moved, 0.028, -0.090),
+            new Point3(UnitsLeverX + (Pitch / 2) - 0.002 + moved, 0.066, -0.084));
+    }
+
+    /// <summary>How far along the ray it enters the box, or null if it misses.</summary>
+    private static double? Entry(Point3 origin, Point3 direction, Point3 low, Point3 high)
+    {
+        double enters = 0;
+        double leaves = double.MaxValue;
+        (double Start, double Step, double Low, double High)[] axes =
+        {
+            (origin.X, direction.X, low.X, high.X),
+            (origin.Y, direction.Y, low.Y, high.Y),
+            (origin.Z, direction.Z, low.Z, high.Z),
+        };
+        foreach ((double start, double step, double from, double to) in axes)
+        {
+            if (Math.Abs(step) < 1e-9)
+            {
+                if (start < from || start > to)
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
+            double first = (from - start) / step;
+            double second = (to - start) / step;
+            enters = Math.Max(enters, Math.Min(first, second));
+            leaves = Math.Min(leaves, Math.Max(first, second));
+        }
+
+        return enters <= leaves ? enters : null;
+    }
+}
