@@ -34,7 +34,8 @@ public static class NotebookText
         WHICH SIDE IS THE WIND ON?
 
         Take the wind's bearing minus
-        yours. Below zero, add 360.
+        your target's. If you get less
+        than zero, add 360.
 
         0 to 180: wind on your right.
         That number is the ANGLE.
@@ -53,15 +54,16 @@ public static class NotebookText
     private const string Corrections = """
         CORRECTING THE SHOT
 
-        1. HEAD in the table, times the
-           HEAD number for your ANGLE.
-           Add it to the range before
-           you look up ELEV. If it has a
-           minus, take it off instead.
+        1. Multiply HEAD from the table
+           by the HEAD number for your
+           ANGLE. Add the answer to your
+           range, then look up ELEV. If
+           the number has a minus,
+           subtract instead.
 
-        2. CROSS in the table, times
-           the CROSS number. Turn that
-           far towards the wind.
+        2. Do the same with CROSS. Turn
+           that many degrees towards
+           the wind.
         """;
 
     /// <summary>One of the four pages of notes.</summary>
@@ -123,7 +125,7 @@ public static class NotebookText
         string near = Tenths(Math.Abs(0.07 * strength));
         string far = Tenths(Math.Abs(0.17 * strength));
         string side = latitudeDegrees < 0 ? "right" : "left";
-        return $"3. The Earth turns under the\n   shell. Lay {near} deg {side} at\n   10 km and {far} deg at 30 km.";
+        return $"3. The Earth turns while the\n   shell flies. Aim {near} deg {side}\n   at 10 km, {far} deg at 30 km.";
     }
 
     private static string Tenths(double value)

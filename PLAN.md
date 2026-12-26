@@ -8,9 +8,9 @@ Environment and toolchain: see `../ModLoader/PLAN.md`. Its M0 comes first.
 ## Goal
 
 - Shells fly a real arc: gravity, drag, and later wind and Earth rotation.
-- The **computer** handles it. No giant brass plate.
-- When the computer is broken, you can still solve the shot with a **printed
-  firing table**. Harder, but never guesswork.
+- The artillery computer handles the arc, so most play needs nothing new.
+- When the computer is broken, a firing table still solves the shot. It takes
+  more work, with no guessing.
 
 **Not in v1:** multiplayer, BepInEx, new shell types.
 
@@ -32,9 +32,10 @@ Read from the game's code (`GameAssembly.dll`) and shell data:
 | Impact point, marker range, stopwatch range | `GunController.MapElevationToRange`, `SetDesiredRange` |
 | Flight time everywhere but the computer | `ShellBlueprint.GetAdjustedShellSpeed` |
 | Computer | `ArtilleryComputer.OnCalculateButtonPressed`, through its `minElevation` and `maxElevation` |
-| Computer and card flight time | `TimeToTargetCalculator.TryComputeTravelTime` |
+| Computer and card flight time | `TimeToTargetCalculator.HandleCalculationSuccess`, `FireMissionCard.ApplyTimeToTarget` |
 | Drift in Full | `GunController.FireShell`, `ShellVisual.Initialize`, `ImpactMarkerManager.LateUpdate` |
-| Corrected bearing | `FireMissionCardPrinter.ResolveBearingForPrint` |
+| Corrected bearing | `FireMissionCard.Apply` |
+| Wind in High Command's orders | `Teleprinter.SubmitLines` |
 | Leaderboards | `LeaderboardManager.Leaderboard_StartRun`, `Leaderboard_CompleteRun`, `SteamLeaderboardScoreController.SubmitScoreInternal` |
 
 ## Design
@@ -68,16 +69,16 @@ shell ever disagree, that's a bug.
 In Full, the computer needs one extra output: the **corrected bearing**. It is
 printed on the card. A second odometer on the computer is not built.
 
-The computer shows corrections; the player still turns the wheels. No auto-aim.
+The computer shows corrections, and the player still turns the wheels. Nothing aims for you.
 
 ### 3. When the computer is broken
 
-A straight-line formula can't solve an arc, so the player gets a firing table,
-a book by the artillery computer that is also written to a text file for printing.
+A straight-line formula can't solve an arc, so the player gets a firing table:
+a book on the gunnery desk, also written to a text file for printing.
 
-- One page per shell and charge: range -> elevation, time, and what a 10 m/s
-  headwind and crosswind do.
-- It follows the shell and charge dials, so it needs no controls of its own.
+- One page per shell and charge: elevation and time for each range, and what a
+  10 m/s headwind and crosswind do.
+- Tabs jump to a shell, and pages are dragged over to change charge.
 - Steps of 1 km, so the player interpolates.
 
 **Balance rules for a broken-computer mission**
@@ -125,11 +126,11 @@ solution by default. Showing the high one is a later option.
 |---|---|
 | M1 Measure | Done from the game's code and data, without play logs |
 | M2 Solver | Done, covered by unit tests |
-| M3 Arc in the game | Patches checked by the self-test. **Not yet played in a mission** |
-| M4 Firing table | A notebook, checked by the self-test from the main menu. **Not yet used in a mission** |
-| M4b Hand calculator | Used in a skirmish: a shot laid by hand with a printed card. The desk is **not yet seen in a mission** |
+| M3 Arc in the game | Patches checked by the self-test. Fired in skirmishes |
+| M4 Firing table | A notebook. Used in skirmishes, not yet on a broken computer |
+| M4b Hand calculator | Used in skirmishes: shots laid by hand with printed cards, at a desk with its own station |
 | M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
-| M6 Tuning | Per-shell mass and drag are estimates. **No campaign playthrough yet** |
+| M6 Tuning | Per-shell mass and drag are estimates. No campaign playthrough yet |
 
 ### To check in a mission
 
@@ -143,8 +144,7 @@ The self-test can't reach these without writing campaign progress:
 4. A broken-computer mission is detected (Full stays calm) and can be beaten with
    the table.
 5. The tutorial and any step that waits for a particular elevation still advance.
-6. By hand: the station to the right of the computer can be walked to and used with E, the hand and arrow cursors
-   show over the controls, and one swipe of a trackpad moves a lever one step.
+6. By hand: one swipe of a trackpad moves a lever one step, and the printed card can be picked up.
 
 ## Risks
 

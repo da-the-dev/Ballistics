@@ -1,7 +1,8 @@
 # Balistics
 
 A MelonLoader mod for IRON NEST: Heavy Turret Simulator that makes shells fly a real arc. The artillery computer gives
-the corrected settings, and a printed firing table covers the missions where the computer is broken.
+the corrected settings. When it is broken, or you want to do without it, you can work a shot out by hand with the firing
+tables and a crank calculator.
 [PLAN.md](PLAN.md) has the design and what is still untested.
 
 ## Playing
@@ -22,8 +23,8 @@ The game has no weather, so in Full each mission has its own wind, the same ever
 Command gives it in its first orders, and the notebook shows it too. A mission with a broken computer
 is always calm.
 
-A gunnery desk stands to the right of the artillery computer. On it are the firing table, a red book in a brass holder,
-and the things for working by hand. It is there during missions.
+A gunnery desk stands to the right of the artillery computer during missions. It holds the firing tables (a red book
+in a brass holder), a crank calculator and a gunnery guide.
 
 | To | Do this |
 |---|---|
@@ -42,9 +43,8 @@ for the wind by hand. Every page is also written to
 
 ### Working by hand
 
-A crank calculator sits on the desk under the firing table book, with a fire mission card you fill in yourself. A
-gunnery guide hangs to the right of the book: click it to hold it up, click the paper to turn it over, and click
-beside it to put it down.
+The calculator comes with a fire mission card that you fill in yourself. The guide shows how: click it to hold it up,
+click the paper to turn it over, and click beside it to put it down.
 
 To work there, stand to the right of the artillery computer and press E. The view then holds on the book, the
 calculator and the guide, as it does at the game's own consoles.
@@ -69,11 +69,11 @@ calculator and the guide, as it does at the game's own consoles.
 For AP at 10.15 km on charge 3, the book gives 17.18 at 10 km and 2.28 more at 11 km. You want 0.15 of that gap:
 
 1. Set 1718 on the levers, drag the red key two places right, turn once, and clear the turn counter.
-2. Set 228, drag the key one place back and turn once, then one more and turn five times.
+2. Set 228. Drag the key one place back and turn once. Drag it one more place back and turn five times.
 3. The result reads 17.52, and the turn counter reads 15, your 0.15.
 
-The red lever is the ones digit of an elevation, so line the numbers up on it. The two darker result dials only build
-up hundredths.
+The red lever is the ones digit of an elevation, so line the numbers up on it. You can ignore the two darker result
+dials when reading an elevation.
 
 Arc and Full keep your scores off the leaderboards, and the mod does nothing in multiplayer.
 
@@ -134,7 +134,7 @@ dotnet build src/Balistics.Mod -t:Deploy -p:SelfTest=true -p:GameDir="$copy"
 ```
 
 Keep Steam running and the game closed. When it has quit, look for `SELFTEST` lines in the copy's
-`MelonLoader/Latest.log` and for the `selftest-*.png` screenshots of the notebook in `UserData/Balistics`. Delete the copy
+`MelonLoader/Latest.log` and for the `selftest-*.png` screenshots in `UserData/Balistics`. Delete the copy
 afterwards.
 
 `SelfTest=true dotnet format --verify-no-changes` includes the self-test in the style check.
