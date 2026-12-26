@@ -1,6 +1,40 @@
 # Balistics
 
-A MelonLoader mod for IRON NEST: Heavy Turret Simulator. [PLAN.md](PLAN.md) has the design and milestones.
+A MelonLoader mod for IRON NEST: Heavy Turret Simulator that makes shells fly a real arc. The artillery computer gives
+the corrected settings, and a printed firing table covers the missions where the computer is broken.
+[PLAN.md](PLAN.md) has the design and what is still untested.
+
+## Playing
+
+Turn IronNestBallistics off first. It changes the same parts of the game, so Balistics stays off while it is loaded
+and says so in the log.
+
+Set the shell and charge dials before you press Calculate, because shells differ. If the shell dial shows EMPTY, the
+computer assumes its own reference shell.
+
+| Mode | What changes |
+|---|---|
+| Standard | Nothing |
+| Arc (default) | Shells feel gravity and drag. The computer, card, stopwatch and map markers allow for it |
+| Full | Arc plus wind and Earth rotation. The card prints the bearing to lay the turret on |
+
+The game has no weather, so in Full each mission has its own wind, the same every time you play it. The firing table
+shows it. A mission with a broken computer is always calm.
+
+F7 shows the firing table for the shell and charge on the dials. Every page is also written to
+`UserData/Balistics/firing-tables.txt` in the game folder, for printing. Interpolating between two rows lands within
+0.25 km.
+
+Arc and Full keep your scores off the leaderboards, and the mod does nothing in multiplayer.
+
+The settings are in the `Balistics` section of `UserData/MelonPreferences.cfg`, and ModLoader can edit them:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Mode` | Arc | Standard, Arc or Full |
+| `RealFlightTime` | false | False keeps the game's flight time at each charge's maximum range. True is about twice as long at long range, and missions weren't timed for it |
+| `Latitude` | 50 | Degrees north, for Earth rotation |
+| `FiringTableKey` | F7 | Key that shows the table |
 
 ## Setup
 
@@ -30,10 +64,35 @@ dotnet reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetd
 The tests cover `Balistics.Core` and run without the game. To check that the mod loads, deploy it, start the
 game and look for its startup line in `<GameDir>/MelonLoader/Latest.log`.
 
+## Tests inside the game
+
+`Balistics.Mod` also has a self-test that checks the patches from the main menu and then quits. It doesn't load a
+mission or write a save. Run it on a copy of the game, so the real install stays as it is. In zsh:
+
+```bash
+bottle="$HOME/Library/Application Support/CrossOver/Bottles/Steam x64/drive_c"
+game="$bottle/Program Files (x86)/Steam/steamapps/common/Iron Nest Heavy Turret Simulator"
+copy="$bottle/BalisticsTest"                  # must not exist yet
+cp -Rc "$game" "$copy"                        # an APFS clone, which takes almost no space
+rm -f "$copy/Mods/IronNestBallistics.dll"
+[ -f "$copy/version.dll.off" ] && mv "$copy/version.dll.off" "$copy/version.dll"
+printf 2950790 > "$copy/steam_appid.txt"      # stops Steam from starting the real install instead
+dotnet build src/Balistics.Mod -t:Deploy -p:SelfTest=true -p:GameDir="$copy"
+"/Applications/CrossOver Preview.app/Contents/SharedSupport/CrossOver/bin/wine" --bottle "Steam x64" \
+    'C:\BalisticsTest\Iron Nest Heavy Turret Simulator.exe'
+```
+
+Keep Steam running and the game closed. When it has quit, look for `SELFTEST` lines in the copy's
+`MelonLoader/Latest.log` and for `UserData/Balistics/selftest.png`, which shows the firing table. Delete the copy
+afterwards.
+
+`SelfTest=true dotnet format --verify-no-changes` includes the self-test in the style check.
+
 ## Layout
 
 | Folder | Contents |
 |---|---|
 | `src/Balistics.Core` | Logic with no Unity or game types |
 | `src/Balistics.Mod` | Entry point, Harmony patches and Unity calls |
+| `src/Balistics.Mod/SelfTest` | Tests that run inside the game. Left out of normal builds |
 | `tests/Balistics.Tests` | xUnit tests for Core |

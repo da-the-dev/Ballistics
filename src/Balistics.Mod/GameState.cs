@@ -65,6 +65,10 @@ internal static class GameState
 
     public static IReadOnlyList<GunController> Guns => _guns;
 
+#if SELFTEST
+    public static void UseGuns(GunController[] guns) => _guns = guns;
+#endif
+
     /// <summary>Call every frame. Looks again for things that change with the mission.</summary>
     public static void Refresh()
     {

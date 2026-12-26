@@ -27,6 +27,17 @@
     <Reference Include="Unity.InputSystem" HintPath="$(InteropDir)/Unity.InputSystem.dll" Private="false" />
   </ItemGroup>
 
+  <!-- dotnet build src/Balistics.Mod -p:SelfTest=true adds the tests that run inside the game. -->
+  <PropertyGroup Condition="'$(SelfTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);SELFTEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SelfTest)' != 'true'">
+    <Compile Remove="SelfTest/**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(GameDir)' != '' And '$(SelfTest)' == 'true'">
+    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(InteropDir)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
+  </ItemGroup>
+
   <Target Name="CheckGameDir" BeforeTargets="PrepareForBuild">
     <Error Condition="'$(GameDir)' == ''" Text="GameDir is not set. Copy Local.props.example to Local.props and put the game folder in it." />
     <Error Condition="!Exists('$(InteropDir)/Assembly-CSharp.dll')" Text="No IL2CPP assemblies in '$(InteropDir)'. Check GameDir in Local.props, then install MelonLoader and start the game once to generate them." />

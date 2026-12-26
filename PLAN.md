@@ -16,27 +16,26 @@ Environment and toolchain: see `../ModLoader/PLAN.md`. Its M0 comes first.
 
 ## What we know
 
-### Base game
+Read from the game's code (`GameAssembly.dll`) and shell data:
 
-- Elevation maps to range along a straight line. (IronNestBallistics README)
-- Charge = range / 5, rounded up. Charges 1 to 6 reach 5 to 30 km. (gamesref.com)
-- So the manual formula is probably `elevation = 12 x range / charge`, assuming
-  every charge tops out at 60 degrees. **Inferred; confirm in M1.**
+- Elevation 0 to 60 degrees maps to range along a straight line, from 0 to the charge's maximum.
+- Charge *n* reaches 5*n* km, charges 1 to 6. So vanilla `elevation = 12 x range / charge`.
+- Every shell has the same speed: 0.7 km/s times a smooth curve from 0.3 at charge 1 to 1.0 at charge 6.
+- Flight time is range divided by speed.
+- A fired shell is a flat animation to a point chosen at launch. Gun range decides that point.
+- The game has no wind.
 
-### Hooks (names from the generated assemblies; behaviour unverified)
+### Hooks
 
-| Purpose | Class and members |
+| Purpose | Patched |
 |---|---|
-| Gun range | `GunController.MapElevationToRange`, `NotifyPredictedImpactTime`, `FireShell` |
-| Computer | `ArtilleryComputer.OnCalculateButtonPressed`, `rangeDial`, `powderChargeDial`, `elevationOdometer`, `InvokeCalculationError` |
-| Flight time | `TimeToTargetCalculator.TryComputeTravelTime`, `GunStopwatch`, `TimeToImpactSecondsBridge` |
-| Card | `FireMissionCardPrinter`: `bearingDial`, `shellTypeDial`, `HandleCalculationSuccess` |
-| Map marker | `ImpactMarkerManager.CalculateProjectedRangeFromElevation` |
-| Shell data | `ShellDefinition`: `ShellSpeed`, `chargeRangeMappings`, `chargeToSpeedMultiplier` |
-| Broken computer | `BallisticCalculatorSaveData.Broken`, `MissionSaveManager.FindBallisticCalculatorBrokenState` |
-
-**The card printer already has bearing and shell dials.** So every input for a
-full correction is already on the desk; no new controls are required.
+| Impact point, marker range, stopwatch range | `GunController.MapElevationToRange`, `SetDesiredRange` |
+| Flight time everywhere but the computer | `ShellBlueprint.GetAdjustedShellSpeed` |
+| Computer | `ArtilleryComputer.OnCalculateButtonPressed`, through its `minElevation` and `maxElevation` |
+| Computer and card flight time | `TimeToTargetCalculator.TryComputeTravelTime` |
+| Drift in Full | `GunController.FireShell`, `ShellVisual.Initialize`, `ImpactMarkerManager.LateUpdate` |
+| Corrected bearing | `FireMissionCardPrinter.ResolveBearingForPrint` |
+| Leaderboards | `LeaderboardManager.Leaderboard_StartRun`, `Leaderboard_CompleteRun`, `SteamLeaderboardScoreController.SubmitScoreInternal` |
 
 ## Design
 
@@ -47,9 +46,13 @@ A plain C# library with no Unity references, so it can be unit-tested on the Mac
     Solve(shell, charge, range, bearing, conditions) -> elevation, bearing, time | unreachable
     Fly(shell, charge, elevation, bearing, conditions) -> range, drift, time
 
-Point-mass model with drag, integrated numerically and cached in tables. Muzzle
-speed is fitted so that each charge still reaches the game's own maximum range,
-which keeps existing missions winnable.
+Point-mass model with drag in air that thins with height, integrated numerically.
+Muzzle speed is fitted so that each charge can throw 10% past the game's own
+maximum range. That keeps existing missions winnable, leaves room for a headwind,
+and keeps the firing table easy to interpolate.
+
+Flight times are scaled so that a shot at a charge's maximum range takes as long
+as in the base game. The `RealFlightTime` setting turns the scaling off.
 
 Every instrument asks this solver. If the computer, card, stopwatch, marker and
 shell ever disagree, that's a bug.
@@ -62,27 +65,26 @@ shell ever disagree, that's a bug.
 | **Arc** | Existing display shows the correct arc elevation |
 | **Full** | Also corrects for wind and Earth rotation, using the bearing dial |
 
-In Full, the computer needs one extra output: the **corrected bearing**. Add it as
-a second odometer cloned from `elevationOdometer`, and print it on the card.
-Fallback if cloning looks wrong: card only.
+In Full, the computer needs one extra output: the **corrected bearing**. It is
+printed on the card. A second odometer on the computer is not built.
 
 The computer shows corrections; the player still turns the wheels. No auto-aim.
 
 ### 3. When the computer is broken
 
-A straight-line formula can't solve an arc, so the player gets a paper firing
-table: a clipboard page at the desk, always available.
+A straight-line formula can't solve an arc, so the player gets a firing table,
+shown with F7 and written to a text file for printing.
 
-- One page per charge, for the reference HE shell: range -> elevation, time.
-- A short table of per-shell adjustments.
-- In Full, a second table for wind and rotation.
+- One page per shell and charge: range -> elevation, time, and what a 10 m/s
+  headwind and crosswind do.
+- It follows the shell and charge dials, so it needs no controls of its own.
 - Steps of 1 km, so the player interpolates.
 
 **Balance rules for a broken-computer mission**
 
-1. Interpolating correctly must land inside the HE blast radius (0.25 km per
-   gamesref.com). Prove this with a unit test over every charge and range.
-2. Rotation and wind are off by default in that mission.
+1. Interpolating correctly must land inside the HE blast radius (0.25 km). A unit
+   test proves this for every shell, charge and row.
+2. Rotation and wind are off in that mission.
 3. If playtests still drag, add time or an easier table before weakening the arc.
 
 ### 4. High-angle fire
@@ -98,41 +100,44 @@ solution by default. Showing the high one is a later option.
   code needs the author's permission.
 - The game has Steam leaderboards. Block score submission in Arc and Full.
 - Disable the mod in multiplayer sessions.
-- Implement ModLoader's toggle contract, locked while a shell is in flight.
+- ModLoader's toggle contract is implemented, locked while a shell is in flight.
 
 ## Milestones
 
-**M1: Measure.** Log inputs and outputs of the hooks above during vanilla play.
-*Done when* the base formula and flight time are confirmed, and we know which
-missions break the computer.
+| Milestone | State |
+|---|---|
+| M1 Measure | Done from the game's code and data, without play logs |
+| M2 Solver | Done, covered by unit tests |
+| M3 Arc in the game | Patches checked by the self-test. **Not yet played in a mission** |
+| M4 Firing table | Built and drawn in the game. **The broken-computer mission is not yet played** |
+| M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
+| M6 Tuning | Per-shell mass and drag are estimates. **No campaign playthrough yet** |
 
-**M2: Solver.** *Done when* tests pass: every charge reaches its band,
-`Fly(Solve(x))` returns x, and results are stable at smaller time steps.
+### To check in a mission
 
-**M3: Arc in the game.** *Done when* computer, card, stopwatch, marker and impact
-agree for all 6 charges at 3 ranges each.
+The self-test can't reach these without writing campaign progress:
 
-**M4: Firing table.** *Done when* the broken-computer mission can be beaten using
-only the table. **First release.**
-
-**M5: Full.** Wind, rotation and the corrected-bearing display.
-
-**M6: Tuning.** Per-shell mass and drag, then a full campaign playthrough.
+1. Fire at all six charges. The impact, map marker, stopwatch and card agree.
+2. In Full, the shell lands on the target when laid on the card's bearing, and the
+   marker sits where the shell lands.
+3. F7 opens the table, and it follows the dials.
+4. A broken-computer mission is detected (Full stays calm) and can be beaten with
+   the table.
+5. The tutorial and any step that waits for a particular elevation still advance.
 
 ## Risks
 
 | Risk | Response |
 |---|---|
-| IL2CPP inlined a method, so a patch never fires | M1 tests each hook; patch the caller instead |
-| Longer flights break mission timers | Log flight against deadline; scale time if needed |
+| IL2CPP inlined a method, so a patch never fires | The self-test calls the game's methods; patch the caller instead |
+| Longer flights break mission timers | Flight times are scaled to the game's by default |
+| A mission waits for a vanilla elevation | Not checked. Play the tutorial in Standard if it stalls |
 | Light shells can't reach required targets | Keep the game's bands as a floor for mission-critical shells |
-| A game update changes the hooks | Check hooks at startup; fall back to Standard with a message |
+| A game update changes the hooks | A failed patch removes them all, so the game stays Standard, and logs why |
 
 ## Open questions
 
-1. Which formula did you use to beat the broken-computer mission, and which
-   mission was it? It gives us a check for M1 and a difficulty baseline.
-2. Should Full exaggerate Earth rotation? At real scale it's about 100 m at 30 km,
-   which is smaller than the HE blast. Suggestion: real scale, with wind as the
-   correction that matters.
+1. Which mission had the broken computer? It is the one to play for M4.
+2. Full uses real Earth rotation, about 100 m at 30 km, with wind as the
+   correction that matters. Should rotation be exaggerated?
 3. Is the folder spelling "Balistics" intended? The English spelling is "Ballistics".

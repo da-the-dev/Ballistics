@@ -22,6 +22,9 @@ public sealed class BalisticsMelon : MelonMod
     private MelonPreferences_Entry<Key>? _tableKey;
     private bool _patched;
     private bool _isEnabled = true;
+#if SELFTEST
+    private SelfTest.SelfTestRunner? _selfTest;
+#endif
 
     /// <summary>ModLoader's on/off switch. It finds this property by name.</summary>
     public bool ModEnabled
@@ -88,6 +91,9 @@ public sealed class BalisticsMelon : MelonMod
         GameState.Log = LoggerInstance;
         ApplySettings();
         FiringTableExport.Start(LoggerInstance);
+#if SELFTEST
+        _selfTest = new SelfTest.SelfTestRunner(this, _table);
+#endif
         LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Mode: {_mode!.Value}. Firing table: {_tableKey!.Value}.");
     }
 
@@ -99,6 +105,9 @@ public sealed class BalisticsMelon : MelonMod
         }
 
         GameState.Refresh();
+#if SELFTEST
+        _selfTest?.Update();
+#endif
 
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null && _tableKey!.Value != Key.None && keyboard[_tableKey.Value].wasPressedThisFrame)

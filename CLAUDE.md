@@ -10,5 +10,8 @@ the design is in [PLAN.md](PLAN.md).
 - The IronNestBallistics mod patches the same methods. If it is loaded, stay off and say so in the log.
 - Write our own code. Comparing results with IronNestBallistics is fine; copying its code needs the author's permission.
 - No leaderboard scores in Arc or Full mode, and the mod is off in multiplayer.
-- `PowderCharge` uses a rule from gamesref.com that milestone M1 still has to confirm in the game.
+- `PowderCharge` and the flight-time scale come from the game's shell data and code. Recheck them after a game update.
+- Shell mass and drag in `ShellCatalog` are our estimates. The game has no such data.
+- Text in Unity's default font draws nothing here, with no error. Use one of the game's fonts.
+- Test patches with the self-test in [README.md](README.md), on a copy of the game folder.
 - The folder is spelled "Balistics". Keep that spelling until the owner decides otherwise.

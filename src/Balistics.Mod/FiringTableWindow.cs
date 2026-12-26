@@ -1,5 +1,6 @@
 using Balistics.Core;
 using Il2Cpp;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 
 namespace Balistics.Mod;
@@ -13,12 +14,17 @@ internal sealed class FiringTableWindow
     private const float Left = 20;
     private const float Top = 20;
     private const float RowHeight = 18;
+    private const float SmallestWidth = 280;
+    private const float ScreenHeightAtNormalSize = 1080;
     private static readonly float[] ColumnWidths = [40, 60, 60, 80, 70];
 
     private IReadOnlyList<FiringTableRow> _rows = [];
     private (string Shell, int Charge) _page;
+    private (Shell, ChargeSpec, BallisticsMode, bool) _built;
     private float _nextRead;
     private bool _isOpen;
+    private Font? _font;
+    private GUIStyle? _style;
 
     public bool IsOpen
     {
@@ -34,15 +40,30 @@ internal sealed class FiringTableWindow
     public void Draw()
     {
         ReadDials();
+        if (!PrepareStyle())
+        {
+            return;
+        }
 
         bool withWind = GameState.Mode == BallisticsMode.Full;
         int columns = withWind ? ColumnWidths.Length : 3;
-        float width = ColumnWidths.Take(columns).Sum() + 24;
+        float width = Math.Max(SmallestWidth, ColumnWidths.Take(columns).Sum() + 24);
+        // Grow with the screen, so the text stays readable on a high-resolution one.
+        Matrix4x4 previousMatrix = GUI.matrix;
+        float scale = Math.Max(1, Screen.height / ScreenHeightAtNormalSize);
+        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         float height = ((_rows.Count + 4) * RowHeight) + 16;
-        // Twice, because the default box is mostly transparent.
-        GUI.Box(new Rect(Left, Top, width, height), "");
-        GUI.Box(new Rect(Left, Top, width, height), "");
+        Color previousColor = GUI.color;
+        GUI.color = new Color(0.09f, 0.10f, 0.11f, 0.95f);
+        GUI.DrawTexture(new Rect(Left, Top, width, height), Texture2D.whiteTexture);
+        GUI.color = previousColor;
 
+        DrawPage(width, columns);
+        GUI.matrix = previousMatrix;
+    }
+
+    private void DrawPage(float width, int columns)
+    {
         float y = Top + 8;
         Line(y, width, $"FIRING TABLE  {_page.Shell}  charge {_page.Charge}");
         y += RowHeight;
@@ -70,19 +91,56 @@ internal sealed class FiringTableWindow
         }
     }
 
-    private static void Line(float y, float width, string text)
+    private void Line(float y, float width, string text)
     {
-        GUI.Label(new Rect(Left + 12, y, width, RowHeight + 4), text);
+        GUI.Label(new Rect(Left + 12, y, width, RowHeight + 4), text, _style!);
     }
 
-    private static void Row(float y, int columns, string[] cells)
+    private void Row(float y, int columns, string[] cells)
     {
         float x = Left + 12;
         for (int column = 0; column < columns; column++)
         {
-            GUI.Label(new Rect(x, y, ColumnWidths[column], RowHeight + 4), cells[column]);
+            GUI.Label(new Rect(x, y, ColumnWidths[column], RowHeight + 4), cells[column], _style!);
             x += ColumnWidths[column];
         }
+    }
+
+    // Unity's default font has no data in this game, so text drawn with it is invisible. The game's own fonts work.
+    private bool PrepareStyle()
+    {
+        // A scene change can unload the font, and then it is null again.
+        if (_font == null)
+        {
+            foreach (UnityEngine.Object item in Resources.FindObjectsOfTypeAll(Il2CppType.Of<Font>()))
+            {
+                Font font = item.Cast<Font>();
+                if (font.name == "LegacyRuntime")
+                {
+                    continue;
+                }
+
+                _font = font;
+                if (font.name == "LiberationSans")
+                {
+                    break;
+                }
+            }
+        }
+
+        if (_font == null)
+        {
+            return false;
+        }
+
+        if (_style == null)
+        {
+            _style = new GUIStyle { fontSize = 15 };
+            _style.normal.textColor = new Color(0.92f, 0.91f, 0.88f, 1);
+        }
+
+        _style.font = _font;
+        return true;
     }
 
     // OnGUI runs several times a frame, so look at the desk only a few times a second.
@@ -120,6 +178,15 @@ internal sealed class FiringTableWindow
         }
 
         _page = (shell.Id, charge);
+
+        // Building a page takes long enough to drop frames, so only do it when the page changes.
+        (Shell, ChargeSpec, BallisticsMode, bool) wanted = (shell, spec, GameState.Mode, GameState.Solver.RealFlightTime);
+        if (wanted == _built)
+        {
+            return;
+        }
+
+        _built = wanted;
         _rows = GameState.Mode == BallisticsMode.Standard
             ? []
             : FiringTable.Build(GameState.Solver, shell, spec);

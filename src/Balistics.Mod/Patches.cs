@@ -219,11 +219,18 @@ internal static class ComputerPatch
 
     public static double LastDriftDegrees { get; private set; }
 
+    public static double LastAimBearing { get; private set; }
+
+#if SELFTEST
+    public static FireMissionCardPrinter? PrinterForTest { get; set; }
+#endif
+
     public static bool Prefix(ArtilleryComputer __instance, out (float Lowest, float Highest)? __state)
     {
         __state = null;
         LastShell = null;
         LastDriftDegrees = 0;
+        LastAimBearing = 0;
         if (!GameState.Active || __instance.rangeDial == null || __instance.powderChargeDial == null ||
             __instance.shellBlueprint == null)
         {
@@ -231,6 +238,10 @@ internal static class ComputerPatch
         }
 
         FireMissionCardPrinter printer = UnityEngine.Object.FindFirstObjectByType<FireMissionCardPrinter>();
+#if SELFTEST
+        // The test's printer is hidden, and Find skips hidden objects.
+        printer = PrinterForTest ?? printer;
+#endif
         ShellDefinition definition = DialledShell(printer) ?? __instance.shellBlueprint.shellDefinition;
         int charge = Mathf.Clamp(
             Mathf.RoundToInt(__instance.powderChargeDial.accumulatedValue), 1, PowderCharge.Highest);
@@ -252,6 +263,7 @@ internal static class ComputerPatch
 
         LastShell = definition;
         LastDriftDegrees = Math.IEEERemainder(bearing - solution.AimBearingDegrees, 360);
+        LastAimBearing = solution.AimBearingDegrees;
         __state = (__instance.minElevation, __instance.maxElevation);
         __instance.minElevation = (float)solution.ElevationDegrees;
         __instance.maxElevation = (float)solution.ElevationDegrees;
@@ -312,7 +324,9 @@ internal static class TravelTimePatch
             return true;
         }
 
-        Impact impact = GameState.Solver.Fly(shell, spec, elevationDegrees, 0, Conditions.Calm);
+        // The same weather and bearing as the solution, so that this agrees with the stopwatch.
+        Impact impact = GameState.Solver.Fly(
+            shell, spec, elevationDegrees, ComputerPatch.LastAimBearing, GameState.Conditions);
         travelTime = (float)impact.TimeSeconds;
         __result = true;
         return false;
@@ -352,7 +366,7 @@ internal static class StartRunPatch
 internal static class Scores
 {
     /// <summary>Scores made with other ballistics would not compare with anyone else's.</summary>
-    public static bool Blocked => GameState.Mode != BallisticsMode.Standard || GameState.UsedInRun is { Value: true };
+    public static bool Blocked => GameState.Active || GameState.UsedInRun is { Value: true };
 }
 
 [HarmonyPatch(typeof(LeaderboardManager), nameof(LeaderboardManager.Leaderboard_CompleteRun))]
