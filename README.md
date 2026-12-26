@@ -44,7 +44,8 @@ for the wind by hand. Every page is also written to
 ### Working by hand
 
 The calculator comes with a fire mission card that you fill in yourself. The guide shows how: click it to hold it up,
-click the paper to turn it over, and click beside it to put it down.
+click the paper for the next of its four
+sheets, and click beside it to put it down.
 
 To work there, stand to the right of the artillery computer and press E. The view then holds on the book, the
 calculator and the guide, as it does at the game's own consoles.

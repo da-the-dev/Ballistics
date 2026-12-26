@@ -82,8 +82,13 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((2, () => Check("The calculator goes back", !_calculator.IsHeld)));
         _steps.Enqueue((0.1f, _guide.PickUp));
         _steps.Enqueue((2, () => Screenshot("guide-1")));
-        _steps.Enqueue((0.5f, TurnTheGuide));
-        _steps.Enqueue((1, () => Screenshot("guide-2")));
+        for (int sheet = 2; sheet <= 4; sheet++)
+        {
+            string name = $"guide-{sheet}";
+            int expected = sheet;
+            _steps.Enqueue((0.5f, () => TurnTheGuide(expected)));
+            _steps.Enqueue((1, () => Screenshot(name)));
+        }
         _steps.Enqueue((0.5f, () => _guide.Click(false)));
         _steps.Enqueue((2, () => Check("The guide goes back", !_guide.IsHeld)));
         _steps.Enqueue((0.1f, LookFromStation));
@@ -382,12 +387,12 @@ internal sealed class SelfTestRunner
         _calculator.Release(lever);
     }
 
-    private void TurnTheGuide()
+    private void TurnTheGuide(int expected)
     {
         Vector2 middle = new(Screen.width / 2f, Screen.height / 2f);
         Check("The guide is held in the middle of the view", _guide.IsHeld && _guide.IsOnPaper(middle));
         _guide.Click(true);
-        Check($"A click turns it over: sheet {_guide.Sheet + 1}", _guide.Sheet == 1);
+        Check($"A click turns to the next sheet: {_guide.Sheet + 1}", _guide.Sheet + 1 == expected);
     }
 
     private void LookFromStation()

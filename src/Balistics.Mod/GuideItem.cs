@@ -5,12 +5,12 @@ using UnityEngine;
 namespace Balistics.Mod;
 
 /// <summary>
-/// The gunnery guide: a clipboard like the game's operating manuals, with our two sheets on its paper. A click on the
-/// paper turns it over, and a click beside it puts it down.
+/// The gunnery guide: a clipboard like the game's operating manuals, with our four sheets on its paper. A click on the
+/// paper turns to the next, and a click beside it puts it down.
 /// </summary>
 internal sealed class GuideItem : DeskItem
 {
-    private const int SheetCount = 2;
+    private const int SheetCount = 4;
     // The paper glows with its own picture, so both the lit picture and the glowing one are swapped.
     private static readonly string[] PictureSlots = { "_BaseMap", "_MainTex", "_EmissionMap" };
 
