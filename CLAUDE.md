@@ -21,5 +21,6 @@ the design is in [PLAN.md](PLAN.md).
 - Text in Unity's default font draws nothing here, with no error. Use one of the game's fonts.
 - The compiler folded some small methods into their callers, so a patch on them never fires even though calling them
   from a test works. Test through what the player does, such as the Calculate button.
+- In the main menu the clipboard is far off screen, so the self-test brings its notes into view to click them.
 - Test patches with the self-test in [README.md](README.md), on a copy of the game folder.
 - The folder is spelled "Balistics". Keep that spelling until the owner decides otherwise.

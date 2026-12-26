@@ -211,7 +211,7 @@ internal sealed class CalculatorItem : DeskItem
             return;
         }
 
-        // The clipboard is in front of the machine, so its lines come first.
+        // The clipboard is in front of the machine, so it comes first. A click beside a line on it does nothing.
         string? note = NoteAt(screen);
         if (note != null)
         {
@@ -501,9 +501,12 @@ internal sealed class CalculatorItem : DeskItem
             new Point3(origin.x, origin.y, origin.z), new Point3(direction.x, direction.y, direction.z), _machine.Carriage);
     }
 
-    /// <summary>The line of the clipboard's notes under this point, or null.</summary>
+    /// <summary>
+    /// The line of the clipboard's notes under this point, empty between lines, or null off the clipboard.
+    /// </summary>
     private string? NoteAt(Vector2 screen)
     {
+        string? found = null;
         foreach (string tag in NoteTags)
         {
             NotepadSection section = NotepadSection.ResolveByTag(tag);
@@ -518,6 +521,7 @@ internal sealed class CalculatorItem : DeskItem
                 continue;
             }
 
+            found ??= "";
             TMP_TextInfo letters = text.textInfo;
             for (int line = 0; line < letters.lineCount; line++)
             {
@@ -533,12 +537,15 @@ internal sealed class CalculatorItem : DeskItem
                     words.Append(letters.characterInfo[index].character);
                 }
 
-                string found = words.ToString().Trim();
-                return found.Length == 0 ? null : found;
+                string written = words.ToString().Trim();
+                if (written.Length > 0)
+                {
+                    return written;
+                }
             }
         }
 
-        return null;
+        return found;
     }
 
     // The dials turn the way the crank went: forwards rolls 9 on to 0, backwards 0 back to 9.

@@ -22,6 +22,9 @@ internal sealed class CalculatorModel
     private const float DialDepth = (float)CalculatorLayout.DialDepth;
     private const float ViewAngle = (float)CalculatorLayout.DialViewAngle;
 
+    // How far from the window a digit is still shown. The next one is 36 degrees away.
+    private const float NearestNeighbour = 30;
+
     // The crank rests with its handle towards the reader.
     private const float CrankRestAngle = 75.6f;
 
@@ -155,7 +158,7 @@ internal sealed class CalculatorModel
                 Point3 place = CalculatorLayout.LeverDigit(lever, digit);
                 double angle = Math.Atan2(place.Y - CalculatorLayout.DrumHeight, -place.Z) * 180 / Math.PI;
                 TextMeshPro label = _shapes.Label(
-                    "Digit", Root, Gilt, digit.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.0155f);
+                    "Digit", Root, Gilt, digit.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.0125f);
                 label.transform.localPosition = new Vector3((float)place.X, (float)place.Y, (float)place.Z);
                 label.transform.localRotation = Quaternion.Euler((float)angle, 0, 0);
             }
@@ -274,7 +277,7 @@ internal sealed class CalculatorModel
             shapes.Cylinder("Drum", parent, color, x - 0.0105f, x + 0.0105f, DialRadius, DialHeight, DialDepth);
             for (int index = 0; index < _digits.Length; index++)
             {
-                _digits[index] = shapes.Label("Digit", parent, Ink, "0", 0.0245f);
+                _digits[index] = shapes.Label("Digit", parent, Ink, "0", 0.019f);
             }
 
             Show(0);
@@ -296,6 +299,8 @@ internal sealed class CalculatorModel
                 float angle = ViewAngle + ((digit - value) * 36);
                 float radians = angle * Mathf.Deg2Rad;
                 const float radius = DialRadius + 0.0004f;
+                // A neighbour shows only while the drum is turning towards it, or it would crowd the digit being read.
+                _digits[index].gameObject.SetActive(Math.Abs(angle - ViewAngle) <= NearestNeighbour);
                 Transform label = _digits[index].transform;
                 label.localPosition = new Vector3(
                     _x, DialHeight + (radius * Mathf.Sin(radians)), DialDepth - (radius * Mathf.Cos(radians)));

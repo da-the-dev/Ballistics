@@ -110,8 +110,8 @@ internal sealed class CardModel
 
     private TextMeshPro Written(Shapes shapes, TMP_FontAsset? font, float y)
     {
-        TextMeshPro label = shapes.Label("Entry", Root, Pencil, "", 0.015f, font, fromLeft: true);
-        label.transform.localPosition = new Vector3(0.008f, y, -0.0004f);
+        TextMeshPro label = shapes.Label("Entry", Root, Pencil, "", 0.0126f, font, fromLeft: true);
+        label.transform.localPosition = new Vector3(0.002f, y, -0.0004f);
         return label;
     }
 

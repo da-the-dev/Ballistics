@@ -182,27 +182,29 @@ internal sealed class SelfTestRunner
         NotepadSection.ResolveByTag("MarkerNotes").Write("87.3\u00b0 / 10.15km");
     }
 
-    // Clicks the measurement on the clipboard, where it is on screen.
+    // Clicks the measurement on the clipboard. The menu keeps the clipboard out of sight, so it is brought into view
+    // for the click and put back after.
     private void TakeMeasurement()
     {
-        NotepadSection section = NotepadSection.ResolveByTag("MarkerNotes");
-        TMP_Text text = section.TargetText;
-        _log.Msg($"SELFTEST info: the clipboard's measurements are {(text.isActiveAndEnabled ? "shown" : "hidden")}: '{text.text}'.");
+        TMP_Text text = NotepadSection.ResolveByTag("MarkerNotes").TargetText;
         TMP_TextInfo letters = text.textInfo;
         if (!text.isActiveAndEnabled || letters.lineCount == 0)
         {
-            _log.Msg("SELFTEST info: the clipboard can't be clicked here, so the measurement is set directly.");
-            _card.Measure(new MapMeasurement(87.3, 10.15));
+            Check("The clipboard's measurement is there to click", false);
             return;
         }
 
         TMP_LineInfo line = letters.lineInfo[letters.lineCount - 1];
-        float x = text.rectTransform.rect.center.x;
-        Vector2 screen = Camera.main.WorldToScreenPoint(
-            text.transform.TransformPoint(new Vector3(x, (line.ascender + line.descender) / 2, 0)));
+        Vector3 onLine = new(text.rectTransform.rect.center.x, (line.ascender + line.descender) / 2, 0);
+        Camera camera = Camera.main;
+        Vector3 before = text.transform.position;
+        Vector3 wanted = camera.ViewportToWorldPoint(new Vector3(0.12f, 0.25f, 0.4f));
+        text.transform.position += wanted - text.transform.TransformPoint(onLine);
+        Vector2 screen = camera.WorldToScreenPoint(text.transform.TransformPoint(onLine));
         _calculator.Press(screen);
         _calculator.Release(screen);
-        Check("A clicked measurement goes on the card", _card.RangeText == "10.15 km" && _card.BearingText == "87.3");
+        text.transform.position = before;
+        Check($"A clicked measurement goes on the card: {_card.RangeText}, {_card.BearingText}", _card.RangeText == "10.15 km" && _card.BearingText == "87.3");
         Check("The calculator stays up after a click on the clipboard", _calculator.IsHeld);
     }
 
@@ -264,7 +266,14 @@ internal sealed class SelfTestRunner
             return;
         }
 
+        // The real console's test card was destroyed, and its place in the list is left empty.
         GameObject instance = printer.spawnedCardInstances[printer.spawnedCardInstances.Count - 1];
+        if (instance == null)
+        {
+            Check("A card came out of the printer", false);
+            return;
+        }
+
         FireMissionCard paper = instance.GetComponentInChildren<FireMissionCard>(true);
         _log.Msg($"SELFTEST info: printed '{paper.savedShellType}' '{paper.savedPowderCharge}' '{paper.savedGunElevation}' '{paper.savedDistanceToTarget}' '{paper.savedBearingToTarget}'.");
         Check("The printed card has the elevation", paper.savedGunElevation.StartsWith("17", StringComparison.Ordinal) && paper.savedGunElevation.EndsWith('\u00b0'));
