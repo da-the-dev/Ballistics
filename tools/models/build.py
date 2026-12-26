@@ -24,8 +24,8 @@ HEIGHT = 0.086
 LEVER_ZERO = 71.0
 LEVER_STEP = 8.6
 DIAL_RADIUS = 0.0205
-# Where the calculator's space is in the turret's space. The desk is laid out in the turret's space.
-CALCULATOR_AT = (-3.52, -0.52, -15.98)
+# Where the desk's space is in the turret's space. The desk is laid out in the turret's space.
+DESK_AT = (-3.52, -0.52, -15.98)
 
 
 def place(x, y, z):
@@ -360,7 +360,7 @@ LEFT, RIGHT, LAMP_AT = -16.34, -15.50, -15.92
 
 def here(x, y, z):
     """A place in the turret's space, as one in the calculator's."""
-    return (z - CALCULATOR_AT[2], y - CALCULATOR_AT[1], CALCULATOR_AT[0] - x)
+    return (z - DESK_AT[2], y - DESK_AT[1], DESK_AT[0] - x)
 
 
 class Desk(Model):
@@ -449,16 +449,16 @@ def top(d):
     # A rounded brass nosing that stands proud of the planks.
     nosing = [(0.0, -0.040), (0.010, -0.038), (0.016, -0.028), (0.016, -0.001), (0.011, 0.007), (0.004, 0.008), (0.0, 0.004)]
     a, b = here(FRONT - 0.016, DESK_TOP, z0), here(FRONT - 0.016, DESK_TOP, z1)
-    outline = [(DESK_TOP - CALCULATOR_AT[1] + up, a[2] - out) for out, up in nosing]
+    outline = [(DESK_TOP - DESK_AT[1] + up, a[2] - out) for out, up in nosing]
     d.prism("Desk", "brass", outline, min(a[0], b[0]), max(a[0], b[0]), bevel=0.0008)
     # Steel cheeks at the ends, with rounded front corners.
     for z in (z0 - 0.007, z1 + 0.007):
         cheek = [(BOARD, DESK_TOP - 0.062), (FRONT - 0.03, DESK_TOP - 0.062), (FRONT - 0.006, DESK_TOP - 0.05),
                  (FRONT + 0.004, DESK_TOP - 0.02), (FRONT + 0.002, DESK_TOP + 0.012), (FRONT - 0.012, DESK_TOP + 0.022),
                  (FRONT - 0.06, DESK_TOP + 0.026), (BOARD, DESK_TOP + 0.026)]
-        points = [(CALCULATOR_AT[0] - x, y - CALCULATOR_AT[1]) for x, y in cheek]
+        points = [(DESK_AT[0] - x, y - DESK_AT[1]) for x, y in cheek]
         outline = [(y, depth) for depth, y in points]
-        d.prism("Desk", "paint", outline, z - CALCULATOR_AT[2] - 0.0065, z - CALCULATOR_AT[2] + 0.0065, bevel=0.0018)
+        d.prism("Desk", "paint", outline, z - DESK_AT[2] - 0.0065, z - DESK_AT[2] + 0.0065, bevel=0.0018)
         out = -1 if z < LAMP_AT else 1
         for x in (BOARD + 0.05, FRONT - 0.04):
             d.wdome("steel", (x, DESK_TOP - 0.032, z + out * 0.0065), (0, 0, out), 0.007)
@@ -477,8 +477,8 @@ def gussets(d):
             length = math.hypot(dx, dy)
             nx, ny = -dy / length * 0.012, dx / length * 0.012
             bar = [(sx + nx, sy + ny), (ex + nx, ey + ny), (ex - nx, ey - ny), (sx - nx, sy - ny)]
-            outline = [(y - CALCULATOR_AT[1], CALCULATOR_AT[0] - x) for x, y in bar]
-            d.prism("Desk", "paint", outline, z - CALCULATOR_AT[2] - 0.006, z - CALCULATOR_AT[2] + 0.006, bevel=0.0018)
+            outline = [(y - DESK_AT[1], DESK_AT[0] - x) for x, y in bar]
+            d.prism("Desk", "paint", outline, z - DESK_AT[2] - 0.006, z - DESK_AT[2] + 0.006, bevel=0.0018)
         for x, y in (a, b, c):
             d.wmarker("nut", (x + (0.012 if x == BOARD else -0.006), y + (0.008 if y < DESK_TOP - 0.1 else -0.004), z),
                       main=(0, 0, 1), side=(0, 1, 0), size=0.42)
@@ -504,24 +504,24 @@ def lamp_mount(d):
     outline = [(LAMP_AT - 0.078, TOP - 0.02), (LAMP_AT + 0.078, TOP - 0.02)]
     outline += [(LAMP_AT + 0.078 * math.cos(math.radians(a)), TOP + 0.072 + 0.078 * math.sin(math.radians(a)))
                 for a in range(0, 181, 15)]
-    points = [(z - CALCULATOR_AT[2], y - CALCULATOR_AT[1]) for z, y in outline]
-    depth = CALCULATOR_AT[0] - BOARD
+    points = [(z - DESK_AT[2], y - DESK_AT[1]) for z, y in outline]
+    depth = DESK_AT[0] - BOARD
     d.prism("Desk", "paint", points, depth + 0.012, depth + 0.001, axis="z", bevel=0.002)
     d.wmarker("lamp", (BOARD, TOP + 0.078, LAMP_AT), size=0.62)
     d.wmarker("light", (-3.42, TOP - 0.03, LAMP_AT))
 
 
 def pencil_can(d):
-    can = (-3.535, DESK_TOP + 0.052, -15.588)
+    can = (-3.659, DESK_TOP + 0.052, -15.619)
     d.wmarker("can", can, main=(0, 1, 0), side=(1, 0, 0), size=0.66)
     bottom = Vector((can[0], DESK_TOP + 0.006, can[2]))
-    for prop, lean, offset in (("pencil_red", (0.11, 1, 0.16), (0.008, 0, 0.012)),
-                               ("pencil_yellow", (-0.17, 1, -0.05), (-0.014, 0, -0.002)),
-                               ("pencil_white", (0.06, 1, -0.2), (0.004, 0, -0.014))):
-        main = Vector(lean).normalized()
-        middle = bottom + Vector(offset) + main * 0.088
+    # Each stands a third of the way round and leans out a little, far enough in to clear the can's wall.
+    for prop, degrees in (("pencil_red", 20), ("pencil_yellow", 140), ("pencil_white", 260)):
+        out = Vector((math.cos(math.radians(degrees)), 0, math.sin(math.radians(degrees))))
+        main = (out * 0.1 + Vector((0, 1, 0))).normalized()
+        middle = bottom + out * 0.010 + main * 0.088
         d.wmarker(prop, tuple(middle), main=tuple(main), side=(1, 0, 0))
-    d.wmarker("compass", (-3.47, DESK_TOP + 0.008, -15.692), main=(-0.82, 0, 0.57), side=(0, 1, 0), size=0.72)
+    d.wmarker("compass", (-3.547, DESK_TOP + 0.008, -15.692), main=(-0.82, 0, 0.57), side=(0, 1, 0), size=0.72)
 
 
 def desk():

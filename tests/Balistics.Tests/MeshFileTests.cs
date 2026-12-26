@@ -160,6 +160,30 @@ public class MeshFileTests
         Assert.True(PointsOf("peg", "Peg").Min(point => point.Z) >= 0.006f);
     }
 
+    [Theory]
+    [InlineData("pencil_red")]
+    [InlineData("pencil_yellow")]
+    [InlineData("pencil_white")]
+    public void A_pencil_stands_inside_the_can(string prop)
+    {
+        // The game's can and pencil: how wide and tall the can is as placed, and how thick the pencil.
+        const float canRadius = 0.042f;
+        const float canHeight = 0.103f;
+        const float halfPencil = 0.01f;
+        const float halfLength = 0.088f;
+        PropMarker can = Models.Markers.Single(marker => marker.Prop == "can");
+        PropMarker pencil = Models.Markers.Single(marker => marker.Prop == prop);
+        float rim = can.Position.Y + (canHeight / 2);
+        Vector3 foot = pencil.Position - (pencil.Main * halfLength);
+        Vector3 atRim = foot + (pencil.Main * ((rim - foot.Y) / pencil.Main.Y));
+
+        foreach (Vector3 point in new[] { foot, atRim })
+        {
+            float fromMiddle = new Vector2(point.X - can.Position.X, point.Z - can.Position.Z).Length();
+            Assert.True(fromMiddle + halfPencil < canRadius, $"{prop} is {fromMiddle} from the middle of the can");
+        }
+    }
+
     [Fact]
     public void The_desk_has_a_place_for_everything_the_mod_adds_to_it()
     {

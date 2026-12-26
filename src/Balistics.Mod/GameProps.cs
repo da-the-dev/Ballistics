@@ -16,18 +16,24 @@ internal static class GameProps
     // The game has a label for each grade of coffee. This is the everyday one.
     private const string CanLabel = "Coffee Can Lable_lvl1";
 
+    // The computer's lamp can be off when it is copied, which leaves its lit bulb switched off. Ours is always on.
+    private const string LitBulb = "Light Bulb";
+
     // Parts of the lamp that the copy leaves out. The pull cord would hang across the desk's name plate.
     private static readonly string[] LampLeftOut = { "Switch", "Light Bulb Off" };
 
-    // Each prop: its mesh, an object it sits under, and the way the mesh points and a side of it, in the mesh's space.
-    private static readonly Dictionary<string, (string Mesh, string Under, Vector3 Main, Vector3 Side)> Pieces = new()
+    private static readonly Vector3 PencilMiddle = new(0.0763f, 0, 0);
+
+    // Each prop: its mesh, an object it sits under, then in the mesh's own space the way it points, a side of it and its
+    // middle. The middles were measured in the game's files: the running game gives the can a box ten metres wide.
+    private static readonly Dictionary<string, (string Mesh, string Under, Vector3 Main, Vector3 Side, Vector3 Middle)> Pieces = new()
     {
-        ["pencil_red"] = ("Marker Pencil", "Marker Pencil Button Red", Vector3.left, Vector3.up),
-        ["pencil_yellow"] = ("Marker Pencil", "Marker Pencil Button Yellow", Vector3.left, Vector3.up),
-        ["pencil_white"] = ("Marker Pencil", "Marker Pencil Button White", Vector3.left, Vector3.up),
-        ["compass"] = ("compass", "Marker Compas Button", Vector3.forward, Vector3.up),
-        ["can"] = ("Coffee Can", "Coffee Can Item", Vector3.forward, Vector3.right),
-        ["nut"] = ("Nut", "MapPeice Nut", Vector3.up, Vector3.right),
+        ["pencil_red"] = ("Marker Pencil", "Marker Pencil Button Red", Vector3.left, Vector3.up, PencilMiddle),
+        ["pencil_yellow"] = ("Marker Pencil", "Marker Pencil Button Yellow", Vector3.left, Vector3.up, PencilMiddle),
+        ["pencil_white"] = ("Marker Pencil", "Marker Pencil Button White", Vector3.left, Vector3.up, PencilMiddle),
+        ["compass"] = ("compass", "Marker Compas Button", Vector3.forward, Vector3.up, new(-0.0135f, 0, -0.0019f)),
+        ["can"] = ("Coffee Can", "Coffee Can Item", Vector3.forward, Vector3.right, new(0, 0, 0.0777f)),
+        ["nut"] = ("Nut", "MapPeice Nut", Vector3.up, Vector3.right, new(-0.0006f, 0.0103f, -0.0009f)),
     };
 
     private static readonly Dictionary<string, Material> Materials = new();
@@ -92,7 +98,7 @@ internal static class GameProps
     /// <param name="main">The way its main axis points, such as a pencil's tip.</param>
     public static bool CopyPiece(string prop, Transform parent, Vector3 place, Vector3 main, Vector3 side, float size)
     {
-        if (!Pieces.TryGetValue(prop, out (string Mesh, string Under, Vector3 Main, Vector3 Side) piece))
+        if (!Pieces.TryGetValue(prop, out (string Mesh, string Under, Vector3 Main, Vector3 Side, Vector3 Middle) piece))
         {
             return false;
         }
@@ -117,7 +123,7 @@ internal static class GameProps
             Transform copy = AddRenderer(prop, parent, mesh, source);
             copy.localRotation = turn;
             copy.localScale = Vector3.one * size;
-            copy.localPosition = place - (turn * (mesh.bounds.center * size));
+            copy.localPosition = place - (turn * (piece.Middle * size));
             if (prop == "can")
             {
                 Relabel(copy.GetComponent<MeshRenderer>());
@@ -178,7 +184,7 @@ internal static class GameProps
     {
         for (Transform step = part; step != null && step != lamp; step = step.parent)
         {
-            if (!step.gameObject.activeSelf || LampLeftOut.Contains(step.name) ||
+            if ((!step.gameObject.activeSelf && step.name != LitBulb) || LampLeftOut.Contains(step.name) ||
                 step.name.StartsWith("LOD", StringComparison.Ordinal))
             {
                 return false;

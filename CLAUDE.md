@@ -22,6 +22,8 @@ the design is in [PLAN.md](PLAN.md).
   `MeshFileTests` holds the exported file to `CalculatorLayout`.
 - The mod borrows the game's materials and props by name (`Shapes.Surface`, `GameProps`). After a game update, look
   for "Not found in the game" in the log.
+- Don't place a borrowed prop by `mesh.bounds`: the game gives the coffee can a box ten metres wide. `GameProps` has
+  each prop's middle.
 - The guide's sheets are drawn by `tools/guide/draw.py`. The paper in the game is 0.707 as wide as it is high.
 - `Station` copies the artillery computer's `CameraZoneTrigger` and camera. The space it uses has the multiplayer card
   desk in multiplayer, where the mod is off.

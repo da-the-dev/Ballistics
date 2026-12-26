@@ -113,6 +113,9 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, MoveProbe));
         _steps.Enqueue((1, () => Screenshot("probe-2")));
         _steps.Enqueue((0.1f, CheckWhatWasBorrowed));
+        _steps.Enqueue((0.1f, CheckTheLampHasItsBulb));
+        _steps.Enqueue((0.1f, CheckTheDeskIsSolid));
+        _steps.Enqueue((0.1f, CheckTheCanStandsOnTheDesk));
         _steps.Enqueue((1, () => _log.Msg($"SELFTEST finished with {_failures} failures.")));
         _steps.Enqueue((1, Application.Quit));
     }
@@ -502,6 +505,72 @@ internal sealed class SelfTestRunner
     private void CheckWhatWasBorrowed()
     {
         Check($"Everything borrowed from the game was found {string.Join(", ", GameProps.Missing)}", GameProps.Missing.Count == 0);
+    }
+
+    private void CheckTheLampHasItsBulb()
+    {
+        Transform? bulb = GameObject.Find("Balistics gunnery desk")?.transform.Find("Lamp/Light Bulb");
+        Check("The desk's lamp has its bulb", bulb != null);
+    }
+
+    // The can sits on the desk top, and no pencil comes out of its bottom.
+    private void CheckTheCanStandsOnTheDesk()
+    {
+        const float deskTop = -0.536f;
+        Transform desk = GameObject.Find("Balistics gunnery desk").transform;
+        Transform turret = desk.parent.parent;
+        foreach (string name in new[] { "can", "pencil_red", "pencil_yellow", "pencil_white", "compass" })
+        {
+            Transform copy = desk.Find(name);
+            float low;
+            if (name == "can")
+            {
+                // The game's box for this one is ten metres wide, so go by the mesh's base, which is its origin.
+                low = turret.InverseTransformPoint(copy.position).y - deskTop;
+            }
+            else
+            {
+                low = turret.InverseTransformPoint(copy.GetComponent<MeshRenderer>().bounds.min).y - deskTop;
+            }
+
+            Check(
+                $"{name} starts {low:0.000} above the desk",
+                low > -0.008f && low < 0.01f);
+        }
+    }
+
+    // Something the player's size, coming from where they stand, is stopped by the desk's unseen box.
+    private void CheckTheDeskIsSolid()
+    {
+        GameObject desk = GameObject.Find("Balistics gunnery desk");
+        Transform turret = desk.transform.parent.parent;
+        Transform solid = desk.transform.Find("Solid");
+        BoxCollider box = solid.GetComponent<BoxCollider>();
+        Check($"The desk has a box on layer {solid.gameObject.layer}", box != null);
+
+        // The texture check's block is solid and stands in the way.
+        UnityEngine.Object.DestroyImmediate(_probe);
+
+        // The player's own kind of body, on their layer, walked straight at the desk.
+        GameObject walker = new("Walker") { layer = 2 };
+        walker.transform.position = turret.TransformPoint(new Vector3(-2.8f, -0.7f, -15.92f));
+        CharacterController body = walker.AddComponent<CharacterController>();
+        body.radius = 0.2f;
+        body.height = 1.3f;
+        body.stepOffset = 0.7f;
+        Physics.SyncTransforms();
+        for (int step = 0; step < 20; step++)
+        {
+            body.Move(turret.TransformDirection(Vector3.left) * 0.05f);
+        }
+
+        float reached = turret.InverseTransformPoint(walker.transform.position).x;
+        UnityEngine.Object.Destroy(walker);
+        Check($"The player is stopped at the desk, at {reached:0.00}", reached > -3.3f && reached < -3.1f);
+
+        DynamicCursorManager cursor = UnityEngine.Object.FindFirstObjectByType<DynamicCursorManager>();
+        int clicked = cursor.interactableLayers.value | cursor.cursorBlockerLayers.value;
+        Check("Clicks pass through the desk's box", (clicked & (1 << solid.gameObject.layer)) == 0);
     }
 
     // A click on each lever's pointer sets that lever and no other.

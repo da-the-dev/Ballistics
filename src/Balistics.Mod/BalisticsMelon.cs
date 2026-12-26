@@ -3,7 +3,7 @@ using MelonLoader;
 using MelonLoader.Preferences;
 using UnityEngine.InputSystem;
 
-[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.6.0", "Balistics contributors")]
+[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.6.1", "Balistics contributors")]
 // The names MelonLoader prints in Latest.log: developer first, then game.
 [assembly: MelonGame("Iron Nest", "Iron Nest Heavy Turret Simulator")]
 // The patches are applied by hand, after checking for a mod that patches the same methods.

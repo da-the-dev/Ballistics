@@ -1,5 +1,6 @@
 using Balistics.Core;
 using Il2CppTMPro;
+using MelonLoader;
 using UnityEngine;
 
 namespace Balistics.Mod;
@@ -10,6 +11,17 @@ namespace Balistics.Mod;
 /// </summary>
 internal static class GunneryDesk
 {
+    // Where the desk stands, in the turret's space. It was modelled around this point.
+    private static readonly Vector3 Place = new(-3.52f, -0.52f, -15.98f);
+
+    // The unseen box that stops the player, in the desk's space. It reaches from under the floor to the top of the back
+    // board, because the player can step up onto anything as low as the desk top.
+    private static readonly Vector3 SolidMiddle = new(0.06f, -0.08f, 0.06f);
+    private static readonly Vector3 SolidSize = new(0.78f, 1.8f, 0.34f);
+
+    // The game's layer for walls you can't see. The player is stopped by it, and the cursor looks straight through it.
+    private const string WallLayer = "InvisibleWall";
+
     private static readonly Color Gilt = new(0.88f, 0.74f, 0.46f);
     private static readonly Color Bulb = new(1.00f, 0.82f, 0.55f);
     private static readonly Color Brass = new(0.62f, 0.48f, 0.24f);
@@ -23,10 +35,12 @@ internal static class GunneryDesk
         ["pencil_white"] = new Color(0.85f, 0.83f, 0.78f),
     };
 
-    /// <param name="stand">The calculator's stand, which is the space the desk was modelled in.</param>
+    /// <param name="stand">The calculator's stand. The desk is turned as it is.</param>
     public static GameObject Build(Transform stand, Shapes shapes)
     {
         GameObject desk = Shapes.Child("Balistics gunnery desk", stand).gameObject;
+        desk.transform.position = stand.parent.TransformPoint(Place);
+        MakeSolid(desk.transform);
         BunkerModels.Add("desk", "Desk", desk.transform, shapes);
         foreach (PropMarker marker in BunkerModels.Markers("desk"))
         {
@@ -34,6 +48,22 @@ internal static class GunneryDesk
         }
 
         return desk;
+    }
+
+    private static void MakeSolid(Transform desk)
+    {
+        int layer = LayerMask.NameToLayer(WallLayer);
+        if (layer < 0)
+        {
+            Melon<BalisticsMelon>.Logger.Warning($"Not found in the game: the {WallLayer} layer. The desk can be walked through.");
+            return;
+        }
+
+        Transform solid = Shapes.Child("Solid", desk);
+        solid.gameObject.layer = layer;
+        BoxCollider box = solid.gameObject.AddComponent<BoxCollider>();
+        box.center = SolidMiddle;
+        box.size = SolidSize;
     }
 
     private static void Furnish(Transform desk, PropMarker marker, Shapes shapes)

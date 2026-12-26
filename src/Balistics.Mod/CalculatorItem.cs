@@ -55,8 +55,8 @@ internal sealed class CalculatorItem : DeskItem
 
     protected override string Name => "Crank calculator";
 
-    // Under the firing table book.
-    protected override Vector3 RestingPlace => new(-3.52f, -0.52f, -15.98f);
+    // Under the firing table book, well back on the desk.
+    protected override Vector3 RestingPlace => new(-3.607f, -0.52f, -16.009f);
 
     protected override float RestingSize => 1;
 
@@ -131,7 +131,7 @@ internal sealed class CalculatorItem : DeskItem
         _cardModel.Root.gameObject.SetActive(false);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
         _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
-        // The calculator's stand is the whole desk, which carries the book and the guide too.
+        // The desk goes where the calculator does: it is built with it and hidden with it.
         return GunneryDesk.Build(stand, shapes);
     }
 
