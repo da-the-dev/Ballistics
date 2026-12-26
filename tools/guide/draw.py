@@ -1,5 +1,6 @@
 """
-Draws the four sheets of the gunnery guide, from scratch, in the style of the game's manuals.
+Draws the four sheets of the gunnery guide, and the sheet the story puts on the artillery computer's clipboard,
+from scratch, in the style of the game's manuals.
 
     uv run --with pillow python tools/guide/draw.py src/Balistics.Mod/Guide
 
@@ -320,3 +321,30 @@ w.text(20, 1845, "Set both on the card's small wheels. Don't click", hand(34))
 w.text(20, 1900, "the result dials yet: that writes an elevation.", hand(34))
 w.footer("click the paper to go back to sheet 1")
 w.save("guide-4")
+
+# ---- The artillery computer's clipboard while the computer is under canvas. Big, to be read from where you stand.
+h = Sheet()
+h.text(512, 90, "LAY THE GUN", typed(92), anchor="mm")
+h.text(512, 200, "BY HAND", typed(92), anchor="mm")
+
+h.header(380, 1, "Read the firing tables", 56)
+h.box(120, 450, 360, 790, RED, width=4, radius=10)
+h.text(240, 545, "FIRING", typed(44), GILT, "mm")
+h.text(240, 605, "TABLES", typed(44), GILT, "mm")
+h.arrow(400, 620, 520, 620, width=18)
+h.text(780, 570, "on the desk", hand(62), anchor="mm")
+h.text(780, 660, "to your right", hand(62), anchor="mm")
+
+h.header(960, 2, "Work it on the crank", 56)
+h.levers(110, 1050, [2, 8, 8, 7], pitch=70, step=24)
+h.crank(560, 1160, 80)
+h.turn(560, 1160, 124, 200, 500, width=18)
+h.dials(730, 1125, "2887", dim=0, cell=66, height=90)
+
+h.header(1420, 3, "Print the card, lay the gun", 56)
+h.card(150, 1500, [("ELEVATION", "28.87"), ("BEARING", "90.0")], w=420, mark="ELEVATION")
+h.arrow(620, 1580, 750, 1580, width=18)
+h.text(890, 1540, "lay the", hand(62), anchor="mm")
+h.text(890, 1630, "gun", hand(62), anchor="mm")
+h.text(512, 1850, "the gunnery guide shows each step", hand(52), anchor="mm")
+h.save("by-hand")

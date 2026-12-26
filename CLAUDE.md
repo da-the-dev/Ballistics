@@ -18,13 +18,13 @@ the design is in [PLAN.md](PLAN.md).
 - `DeskItem` turns a copy of the manual into something to pick up; the notebook and calculator are two. What a click
   hits is worked out in Core (`CalculatorLayout`, `CardLayout`), from the same numbers the models are built with. The
   calculator's design file is `../design/calculator-review.blend`. Never commit it.
-- `tools/models/build.py` models the desk, calculator, holder and peg. Run `export.py` after changing it.
+- `tools/models/build.py` models the desk, calculator, holder, peg and the story's canvas (shape in `canvas.py`). Run `export.py` after changing it.
   `MeshFileTests` holds the exported file to `CalculatorLayout`.
 - The mod borrows the game's materials and props by name (`Shapes.Surface`, `GameProps`). After a game update, look
   for "Not found in the game" in the log.
 - Don't place a borrowed prop by `mesh.bounds`: the game gives the coffee can a box ten metres wide. `GameProps` has
   each prop's middle.
-- The guide's sheets are drawn by `tools/guide/draw.py`. The paper in the game is 0.707 as wide as it is high.
+- The guide's sheets and the story's sheet for the computer's clipboard are drawn by `tools/guide/draw.py`. The paper in the game is 0.707 as wide as it is high.
 - `Station` copies the artillery computer's `CameraZoneTrigger` and camera. The space it uses has the multiplayer card
   desk in multiplayer, where the mod is off.
 - Text in Unity's default font draws nothing here, with no error. Use one of the game's fonts.

@@ -99,20 +99,54 @@ internal sealed class GuideItem : DeskItem
         return screen.x >= low.x && screen.x <= high.x && screen.y >= low.y && screen.y <= high.y;
     }
 
+    /// <summary>Gives a clipboard's paper one of our pictures in place of its own.</summary>
+    /// <returns>Each part of the paper and the material it had.</returns>
+    public static List<(Renderer Part, Material Before)> Repaper(Transform paper, Material sheet)
+    {
+        List<(Renderer, Material)> before = new();
+        // The paper's mesh has simpler copies for when it is far away, which need the same picture.
+        foreach (Renderer part in paper.GetComponentsInChildren<Renderer>(true))
+        {
+            before.Add((part, part.sharedMaterial));
+            part.sharedMaterial = sheet;
+        }
+
+        return before;
+    }
+
+    /// <summary>One of the drawn sheets the mod carries.</summary>
+    public static Texture2D LoadSheet(string name)
+    {
+        using Stream stream = typeof(GuideItem).Assembly.GetManifestResourceStream("Balistics.Mod.Guide." + name)
+            ?? throw new InvalidOperationException($"The mod is missing its picture {name}.");
+        using MemoryStream bytes = new();
+        stream.CopyTo(bytes);
+        Texture2D texture = new(2, 2) { name = name, wrapMode = TextureWrapMode.Clamp };
+        // Unity would otherwise unload it on the next scene change.
+        texture.hideFlags = HideFlags.HideAndDontSave;
+        ImageConversion.LoadImage(texture, (Il2CppStructArray<byte>)bytes.ToArray());
+        return texture;
+    }
+
+    /// <summary>Puts a picture on a paper material.</summary>
+    public static void Print(Material paper, Texture2D picture)
+    {
+        foreach (string slot in PictureSlots)
+        {
+            paper.SetTexture(slot, picture);
+        }
+    }
+
     protected override GameObject BuildContents(Transform pageSpace, Transform stand, Shapes shapes)
     {
         Transform paper = pageSpace.parent.Find("Paper mesh");
         _face = paper.GetComponent<Renderer>();
         _paper = new Material(_face.sharedMaterial) { name = "Balistics guide paper" };
-        // The paper's mesh has simpler copies for when it is far away, which need the same picture.
-        foreach (Renderer part in paper.GetComponentsInChildren<Renderer>(true))
-        {
-            part.sharedMaterial = _paper;
-        }
+        Repaper(paper, _paper);
 
         for (int sheet = 0; sheet < SheetCount; sheet++)
         {
-            _sheets[sheet] = Load($"guide-{sheet + 1}.jpg");
+            _sheets[sheet] = LoadSheet($"guide-{sheet + 1}.jpg");
         }
 
         // The peg it hangs on, from the desk's board.
@@ -127,28 +161,12 @@ internal sealed class GuideItem : DeskItem
         Log.Msg("The gunnery guide hangs to the right of the firing tables.");
     }
 
-    private static Texture2D Load(string name)
-    {
-        using Stream stream = typeof(GuideItem).Assembly.GetManifestResourceStream("Balistics.Mod.Guide." + name)
-            ?? throw new InvalidOperationException($"The mod is missing its picture {name}.");
-        using MemoryStream bytes = new();
-        stream.CopyTo(bytes);
-        Texture2D texture = new(2, 2) { name = name, wrapMode = TextureWrapMode.Clamp };
-        // Unity would otherwise unload it on the next scene change.
-        texture.hideFlags = HideFlags.HideAndDontSave;
-        ImageConversion.LoadImage(texture, (Il2CppStructArray<byte>)bytes.ToArray());
-        return texture;
-    }
-
     private void Show(int sheet)
     {
         Sheet = sheet;
         if (_paper != null && _sheets[sheet] != null)
         {
-            foreach (string slot in PictureSlots)
-            {
-                _paper.SetTexture(slot, _sheets[sheet]);
-            }
+            Print(_paper, _sheets[sheet]!);
         }
     }
 }

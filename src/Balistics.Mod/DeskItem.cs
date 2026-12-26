@@ -345,6 +345,12 @@ internal abstract class DeskItem
     {
     }
 
+    /// <summary>Whether a child of the manual is part of the clipboard, not something written or drawn on it.</summary>
+    public static bool IsClipboardPart(string name)
+    {
+        return name is "ClipBoard" or "Paper mesh" or "Close Collider" or "SFX_clipboard_zoom";
+    }
+
     /// <summary>The game's calculator manual, which the items are copies of.</summary>
     public static PickUpZoomTarget? FindManual()
     {

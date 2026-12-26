@@ -9,7 +9,7 @@ public class MeshFileTests
     // The surfaces the mod knows how to paint.
     private static readonly string[] Surfaces =
     {
-        "enamel", "paint", "brass", "steel", "red", "wood", "ink", "ivory", "pointer", "pointer_red",
+        "enamel", "paint", "brass", "steel", "red", "wood", "canvas", "ink", "ivory", "pointer", "pointer_red", "rope",
     };
 
     private static readonly int[] OneCorner = { 0, 0, 0 };

@@ -85,7 +85,7 @@ a book on the gunnery desk, also written to a text file for printing.
 
 1. Interpolating correctly must land inside the HE blast radius (0.25 km). A unit
    test proves this for every shell, charge and row.
-2. Rotation and wind are off in that mission.
+2. Rotation and wind are off in that mission. With the story on they stay on, and the player corrects by hand.
 3. If playtests still drag, add time or an easier table before weakening the arc.
 
 ### 4. Working by hand
@@ -147,8 +147,8 @@ The self-test can't reach these without writing campaign progress:
    marker sits where the shell lands.
 3. The notebook can be reached and clicked, its pages can be dragged, and walking and aiming work after it is put back.
    The wind is in High Command's first orders, and a resumed save doesn't print it twice. Lines copy to the clipboard.
-4. A broken-computer mission is detected (Full stays calm) and can be beaten with
-   the table.
+4. A broken-computer mission is detected and can be beaten with the table. Full stays calm there unless the story is
+   on.
 5. The tutorial and any step that waits for a particular elevation still advance.
 6. By hand: one swipe of a trackpad moves a lever one step, and the printed card can be picked up.
 

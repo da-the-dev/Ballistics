@@ -1,10 +1,11 @@
 """
-Builds our own models: the crank calculator, the gunnery desk, the firing table book's holder and the guide's peg.
+Builds our own models: the crank calculator, the gunnery desk, the firing table book's holder, the guide's peg and the
+story's canvas, whose shape is in canvas.py.
 Runs inside Blender. It uses no game assets. Each part names the surface it should wear, and markers say where the
 game's own lamp, pencils and bolts go.
 
 Coordinates are the mod's: x right, y up, z away from the reader. The calculator and the desk are in the calculator's
-space, the holder in the book's and the peg in the guide's. Parts that move are built around their pivot. The numbers
+space, the holder in the book's, the peg in the guide's and the canvas in the artillery computer's. Parts that move are built around their pivot. The numbers
 that decide what a click hits are copied from CalculatorLayout and must stay in step with it.
 """
 import math
@@ -12,6 +13,8 @@ import math
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+from canvas import LEFT_COLUMNS, NOTCH_Y, NOTCH_Z, ROWS
 
 # From CalculatorLayout.
 PITCH = 0.0265
@@ -26,6 +29,8 @@ LEVER_STEP = 8.6
 DIAL_RADIUS = 0.0205
 # Where the desk's space is in the turret's space. The desk is laid out in the turret's space.
 DESK_AT = (-3.52, -0.52, -15.98)
+# Where the game's artillery computer stands in the turret's space.
+COMPUTER_AT = (-3.80, -0.13, -16.95)
 
 
 def place(x, y, z):
@@ -111,6 +116,30 @@ class Model:
         a, b = Vector(start), Vector(end)
         length = (b - a).length
         return self.lathe(part, surface, a, b - a, [(radius, 0), (radius, length)], segments)
+
+    def tube(self, part, surface, path, radius, segments=8):
+        """A round rope along a line of points."""
+        path = [Vector(p) for p in path]
+        side = (path[1] - path[0]).orthogonal().normalized()
+        points = []
+        for k, centre in enumerate(path):
+            along = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
+            # Each ring keeps as near the last one's turn as it can, so the rope doesn't twist.
+            side = (side - along * side.dot(along)).normalized()
+            other = along.cross(side)
+            for s in range(segments):
+                angle = 2 * math.pi * s / segments
+                points.append(tuple(centre + (side * math.cos(angle) + other * math.sin(angle)) * radius))
+        faces = []
+        for k in range(len(path) - 1):
+            for s in range(segments):
+                a = k * segments + s
+                b = k * segments + (s + 1) % segments
+                faces.append((a, b, b + segments, a + segments))
+        faces.append(tuple(range(segments - 1, -1, -1)))
+        last = (len(path) - 1) * segments
+        faces.append(tuple(range(last, last + segments)))
+        return self.solid(part, surface, points, faces)
 
     def dome(self, part, surface, centre, normal, radius, height=None):
         """A rivet head."""
@@ -574,8 +603,116 @@ def peg():
     return m
 
 
+def cloth_columns(left, right, count):
+    """Where a row's points are across the canvas. One column of every row is at the notch."""
+    before = [left + (NOTCH_Z - left) * j / LEFT_COLUMNS for j in range(LEFT_COLUMNS)]
+    after = count - LEFT_COLUMNS - 1
+    return before + [NOTCH_Z + (right - NOTCH_Z) * j / after for j in range(after + 1)]
+
+
+def cloth_x(y, z):
+    """How far towards the reader the canvas stands at a point, in the turret's space."""
+    def along(row):
+        _, left, right, values = row
+        across = cloth_columns(left, right, len(values))
+        first = 0
+        while first < len(values) - 2 and z > across[first + 1]:
+            first += 1
+        share = min(max((z - across[first]) / (across[first + 1] - across[first]), 0), 1)
+        return values[first] + (values[first + 1] - values[first]) * share
+
+    for below, above in zip(ROWS, ROWS[1:]):
+        if y <= above[0]:
+            share = min(max((y - below[0]) / (above[0] - below[0]), 0), 1)
+            return along(below) + (along(above) - along(below)) * share
+    return along(ROWS[-1])
+
+
+def in_computer(x, y, z):
+    """A place in the turret's space, as one in the computer's."""
+    return (x - COMPUTER_AT[0], y - COMPUTER_AT[1], z - COMPUTER_AT[2])
+
+
+def behind(front, rows, columns, thickness):
+    """The other side of a sheet: each point moved back square to the cloth, which is steep near its edges."""
+    def at(i, j):
+        return Vector(front[min(max(i, 0), rows - 1) * columns + min(max(j, 0), columns - 1)])
+
+    points = []
+    for i in range(rows):
+        for j in range(columns):
+            normal = (at(i, j + 1) - at(i, j - 1)).cross(at(i + 1, j) - at(i - 1, j)).normalized()
+            if normal.x < 0:
+                normal = -normal
+            points.append(tuple(at(i, j) - normal * thickness))
+    return points
+
+
+def cloth(m):
+    """The canvas as a closed sheet 4 mm thick, its edges turned back a little."""
+    columns, rows = len(ROWS[0][3]), len(ROWS)
+    front = []
+    for i, (y, left, right, values) in enumerate(ROWS):
+        first = LEFT_COLUMNS if y > NOTCH_Y else 0
+        for j, (x, z) in enumerate(zip(values, cloth_columns(left, right, columns))):
+            turned_back = 0.025 if j in (first, columns - 1) or i == rows - 1 else 0
+            front.append(in_computer(x - turned_back, y, z))
+    points = front + behind(front, rows, columns, 0.004)
+    back = len(front)
+
+    sheet = []
+    for i in range(rows - 1):
+        for j in range(columns - 1):
+            if j < LEFT_COLUMNS and ROWS[i + 1][0] > NOTCH_Y:
+                continue
+            a = i * columns + j
+            sheet.append((a, a + 1, a + columns + 1, a + columns))
+    faces = list(sheet) + [tuple(back + k for k in reversed(quad)) for quad in sheet]
+    # An edge of the sheet is a side of one face only.
+    sides = {(quad[k], quad[(k + 1) % 4]) for quad in sheet for k in range(4)}
+    faces += [(b, a, back + a, back + b) for a, b in sorted(sides) if (b, a) not in sides]
+    m.solid("Canvas", "canvas", points, faces)
+
+
+def ropes(m):
+    """Two ropes across and one down, lying on the cloth and going back round its edges."""
+    lie = 0.010
+
+    for height, sag in ((-0.03, 0.012), (-0.60, -0.018)):
+        points = []
+        for k in range(61):
+            y = height + sag * math.sin(math.pi * k / 60)
+            row = min(ROWS, key=lambda r: abs(r[0] - height))
+            left = NOTCH_Z if height > NOTCH_Y else row[1]
+            z = left + (row[2] - left) * k / 60
+            points.append((cloth_x(y, z) + lie, y, z))
+        first, last = points[0], points[-1]
+        points = [(first[0] - 0.09, first[1], first[2] - 0.012)] + points + [(last[0] - 0.09, last[1], last[2] + 0.012)]
+        m.tube("Canvas", "rope", [in_computer(*p) for p in points], 0.006)
+
+    bottom, top = ROWS[0][0], ROWS[-1][0]
+    points = []
+    for k in range(61):
+        y = top - (top - bottom) * k / 60
+        z = -17.0 + 0.01 * math.sin(k / 9)
+        points.append((cloth_x(y, z) + lie, y, z))
+    first, last = points[0], points[-1]
+    points = [(first[0] - 0.09, first[1] + 0.012, first[2])] + points + [(last[0] - 0.09, last[1] - 0.012, last[2])]
+    m.tube("Canvas", "rope", [in_computer(*p) for p in points], 0.006)
+
+
+def canvas():
+    """What covers the computer until it is delivered."""
+    m = Model("canvas")
+    cloth(m)
+    ropes(m)
+    # High Command's notice: its middle, the way it faces and the way up on it.
+    m.marker("notice", in_computer(-3.3904, -0.25, -17.0), (0.9511, 0.3086, 0.0162), (-0.309, 0.9498, 0.0498))
+    return m
+
+
 def build():
-    return [calculator(), desk(), holder(), peg()]
+    return [calculator(), desk(), holder(), peg(), canvas()]
 
 
 def to_objects(model, collection):

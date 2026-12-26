@@ -78,7 +78,8 @@ dials when reading an elevation.
 ### Story
 
 With `Story` on, the campaign makes you earn the artillery computer. It goes by mission number, so replaying a mission
-shows that mission again.
+shows that mission again. A notice on the canvas says why it is there, and in mission 1 the computer's clipboard shows
+how to work by hand.
 
 | Mission | Artillery computer |
 |---|---|
@@ -127,7 +128,7 @@ dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
 dotnet reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:coverage -reporttypes:"Html;TextSummary"
 ```
 
-The desk, the calculator, the book's holder and the guide's peg are modelled by a Blender script. After changing
+The desk, the calculator, the book's holder, the guide's peg and the story's canvas are modelled by a Blender script. After changing
 `tools/models/build.py`, export them again with the command below. The mod carries the exported file, and the tests
 read it.
 

@@ -2,7 +2,6 @@
 using Balistics.Core;
 using HarmonyLib;
 using Il2Cpp;
-using Il2CppTMPro;
 using MelonLoader;
 using UnityEngine;
 
@@ -41,11 +40,13 @@ internal sealed class StoryChecks
         steps.Enqueue((3, CheckFirstMission));
         steps.Enqueue((0.1f, LookAtTheComputer));
         steps.Enqueue((1, () => _screenshot("story-covered")));
+        steps.Enqueue((0.1f, () => Look(new Vector3(-1.25f, 0.45f, -15.75f), new Vector3(-3.7f, -0.4f, -16.5f))));
+        steps.Enqueue((1, () => _screenshot("story-walkup")));
         steps.Enqueue((1, () => GameState.StoryNumberForTest = 4));
         steps.Enqueue((3, CheckDelivery));
         steps.Enqueue((0.5f, () => GameState.StoryNumberForTest = 8));
-        // The teleprinter is slow, and may still be typing the last report.
-        steps.Enqueue((22, CheckWreckage));
+        // The teleprinter is slow: it may still be typing the last report, and then has to type this one.
+        steps.Enqueue((45, CheckWreckage));
         steps.Enqueue((0.1f, () => _screenshot("story-broken")));
         steps.Enqueue((1, LookAtTheDeck));
         steps.Enqueue((1, () => _screenshot("story-card")));
@@ -58,7 +59,8 @@ internal sealed class StoryChecks
         }
         ));
         steps.Enqueue((3, () => GameState.StoryEnabled = false));
-        steps.Enqueue((3, CheckSwitchedOff));
+        steps.Enqueue((3, () => { }));
+        steps.Enqueue((40, CheckSwitchedOff));
     }
 
     private void Begin()
@@ -81,9 +83,11 @@ internal sealed class StoryChecks
         ArtilleryComputer computer = Computer;
         _check("Mission 1 covers the computer", GameState.CurrentStory?.Computer == ComputerState.Covered && _director.Canvas != null);
         _check("Mission 1 is calm", GameState.Conditions.IsCalm);
+        _check("The canvas stops clicks on Calculate", _director.Canvas != null && IsBlocked(computer, _director.Canvas.transform));
         _check("The covered computer has no E prompt", !HasPrompt(ComputerZone(computer)));
         _check("Our own station still has one", _station.Trigger != null && HasPrompt(_station.Trigger));
-        _check($"The clipboard gives the steps by hand: {Section1()}", Section1().StartsWith("1. Find", StringComparison.Ordinal));
+        _check($"The clipboard has the sheet on working by hand: {Sheet()}", Sheet() == "by-hand.jpg");
+        _check("Its own words are gone", !HasItsWords());
 
         _elevationShown = computer.elevationOdometer.targetNumber;
         computer.rangeDial.accumulatedValue = Range;
@@ -97,7 +101,7 @@ internal sealed class StoryChecks
     {
         _check("Mission 4 delivers the computer", GameState.CurrentStory?.Computer == ComputerState.Working && _director.Canvas == null);
         _check("It has its E prompt again", HasPrompt(ComputerZone(Computer)));
-        _check($"The clipboard has its own words again: {Section1()}", !Section1().StartsWith("1. Find", StringComparison.Ordinal));
+        _check($"The clipboard has its own sheet again: {Sheet()}", Sheet() != "by-hand.jpg" && HasItsWords());
         _check("Mission 4 has wind", !GameState.Conditions.IsCalm);
     }
 
@@ -159,12 +163,12 @@ internal sealed class StoryChecks
 
     private void CheckSwitchedOff()
     {
-        // The teleprinter types slowly, so this is looked at last.
+        // The teleprinter takes half a minute over a message and keeps every one on the paper, so it is read last.
         string paper = OrdersPrinter.FindPrinter()._currentFullRich ?? "";
         _check("High Command reported the damage", paper.Contains("A REPAIR CARD IS IN REQUISITIONS", StringComparison.Ordinal));
         _check("Without the story nothing covers the computer", GameState.CurrentStory == null && _director.Canvas == null && _director.Wreckage == null);
         _check("Without the story it has its E prompt", HasPrompt(ComputerZone(Computer)));
-        _check("Without the story the clipboard is as it was", !Section1().StartsWith("1. Find", StringComparison.Ordinal));
+        _check("Without the story the clipboard is as it was", Sheet() != "by-hand.jpg" && HasItsWords());
         GameState.StoryNumberForTest = 0;
         if (_view != null)
         {
@@ -211,10 +215,13 @@ internal sealed class StoryChecks
 
     private static List<PunchcardRuntime> Deck() => RequisitionConsoleManager.Instance.GetAllCards().ToList();
 
-    private static string Section1()
+    private static string Sheet()
     {
-        PickUpZoomTarget manual = DeskItem.FindManual()!;
-        return manual.transform.Find("Manual section 1 (TMP)").GetComponent<TMP_Text>().text;
+        Renderer paper = DeskItem.FindManual()!.transform.Find("Paper mesh").GetComponent<Renderer>();
+        Texture picture = paper.sharedMaterial.GetTexture("_BaseMap");
+        return picture == null ? "" : picture.name;
     }
+
+    private static bool HasItsWords() => DeskItem.FindManual()!.transform.Find("Manual section 1 (TMP)").gameObject.activeSelf;
 }
 #endif
