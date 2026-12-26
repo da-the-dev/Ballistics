@@ -26,8 +26,8 @@ internal sealed class NotebookModel
     private static readonly Color Brass = new(0.55f, 0.42f, 0.20f);
     private static readonly Color Gilt = new(0.85f, 0.70f, 0.40f);
     private static readonly Color TabPaper = new(0.72f, 0.62f, 0.42f);
-    private static readonly Color TabCurrent = new(0.75f, 0.32f, 0.22f);
-    private static readonly Color Marker = new(0.90f, 0.72f, 0.10f);
+    private static readonly Color TabCurrent = new(0.95f, 0.50f, 0.36f);
+    private static readonly Color Marker = new(1.00f, 0.82f, 0.15f);
     private static readonly Color Ink = new(0.08f, 0.07f, 0.06f);
 
     private readonly Material _surface;
@@ -124,7 +124,7 @@ internal sealed class NotebookModel
     /// <summary>Draws a frame around some lines of a page, like the teleprinters do.</summary>
     public void ShowSelection(bool isLeft, string text, int firstLine, int lastLine)
     {
-        const float thickness = 0.0009f;
+        const float thickness = 0.0016f;
         float halfLine = (float)NotebookLayout.LinePitch(text) / 2;
         float top = (float)NotebookLayout.LineY(text, firstLine) + halfLine;
         float bottom = (float)NotebookLayout.LineY(text, lastLine) - halfLine;
