@@ -1,9 +1,7 @@
 using Balistics.Core;
 using Il2Cpp;
-using Il2CppInterop.Runtime;
 using MelonLoader;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.InputSystem;
 
 namespace Balistics.Mod;
@@ -13,39 +11,23 @@ namespace Balistics.Mod;
 /// dragged over sideways, dragging up or down copies lines to the clipboard, tabs jump to a shell, and a click beside
 /// the book puts it back.
 /// </summary>
-internal sealed class NotebookItem
+internal sealed class NotebookItem : DeskItem
 {
-    // The game's own manual by the computer. A copy of it brings the pickup, the sound and the input lock along.
-    private const string ManualName = "Operating Manual_Balistic Calculator Variant";
-    private const string TextName = "Manual section 1 (TMP)";
-    private const string ConsoleLock = "CameraZoneTrigger:";
     private const float SecondsToOpen = 0.55f;
     private const float DegreesPerSecond = 420;
-    private const float RestingSize = 1.2f;
-    private const float HoldingDistance = 0.335f;
-    // To the right of the computer's upper panel, in the turret's space.
-    private static readonly Vector3 RestingPlace = new(-3.70f, -0.045f, -16.13f);
 
-    private readonly MelonLogger.Instance _log;
+    private readonly HandCard _card;
     private readonly Notebook _book = new(ShellCatalog.All.Select(shell => shell.Id));
     private NotebookModel? _model;
-    private GameObject? _item;
-    private GameObject? _holder;
-    private PickUpZoomTarget? _pickUp;
-    private Interactable? _interactable;
-    private DynamicCursorManager? _cursor;
-    private float _nextBuild;
-    private bool _hasWarned;
     private bool _wantsOpen;
     private float _open;
-    private bool _wasPressed;
     private bool _wasHeld;
     private Turn? _turn;
     private Press? _press;
 
-    public NotebookItem(MelonLogger.Instance log) => _log = log;
-
-    public bool IsHeld => _pickUp != null && _pickUp.IsHeld;
+    /// <param name="card">A row clicked in the book is written on this card.</param>
+    public NotebookItem(MelonLogger.Instance log, HandCard card)
+        : base(log) => _card = card;
 
     public bool IsOpen => _open >= 1;
 
@@ -54,6 +36,17 @@ internal sealed class NotebookItem
     public int Spread => _book.Spread;
 
     public bool IsTurning => _turn != null;
+
+    protected override string Name => "Firing tables";
+
+    // To the right of the computer's upper panel.
+    protected override Vector3 RestingPlace => new(-3.70f, -0.045f, -16.13f);
+
+    protected override float RestingSize => 1.2f;
+
+    protected override Vector3 HeldPosition => new(0, 0, 0.335f);
+
+    protected override (Vector3 Middle, Vector3 Size) ClickBox => (Vector3.zero, new Vector3(0.30f, 0.35f, 0.05f));
 
     /// <summary>A page on its way over. While dragged, it follows the cursor.</summary>
     private sealed class Turn
@@ -89,26 +82,7 @@ internal sealed class NotebookItem
     /// <param name="isAvailable">True while a mission runs.</param>
     public void Update(bool isAvailable, bool keyPressed)
     {
-        // A scene change can destroy the objects, and then they equal null again.
-        if (_item == null)
-        {
-            if (!isAvailable || Time.unscaledTime < _nextBuild)
-            {
-                return;
-            }
-
-            _nextBuild = Time.unscaledTime + 2;
-            Build();
-            return;
-        }
-
-        if (_item.activeSelf != isAvailable && !IsHeld && !_pickUp!.IsMoving)
-        {
-            _item.SetActive(isAvailable);
-            _holder!.SetActive(isAvailable);
-        }
-
-        if (!_item.activeSelf)
+        if (!Prepare(isAvailable))
         {
             return;
         }
@@ -127,7 +101,7 @@ internal sealed class NotebookItem
     /// <summary>The settings or the weather changed, so the printed pages may be out of date.</summary>
     public void Refresh()
     {
-        if (_item != null && _turn == null)
+        if (IsBuilt && _turn == null)
         {
             ShowSpread();
         }
@@ -139,31 +113,25 @@ internal sealed class NotebookItem
         {
             PutBack();
         }
-        else if (!_pickUp!.IsMoving && !IsPlayerBusy())
+        else if (IsBuilt && !IsMoving && !IsPlayerBusy())
         {
             PickUp();
             _wantsOpen = true;
         }
     }
 
-    public void PickUp()
+    public override void PickUp()
     {
         ShowSpread();
-        _pickUp!.PickUp();
-        // The manual's click did this. It also keeps Esc from opening the menu while the book is up.
-        Transform shield = _item!.transform.Find("Close Collider");
-        if (shield != null)
-        {
-            shield.gameObject.SetActive(true);
-        }
+        base.PickUp();
     }
 
     public void Open() => _wantsOpen = true;
 
-    public void PutBack()
+    public override void PutBack()
     {
         _wantsOpen = false;
-        _pickUp!.Release();
+        base.PutBack();
     }
 
     /// <summary>Turns to a spread as if its tab had been clicked.</summary>
@@ -177,189 +145,45 @@ internal sealed class NotebookItem
         StartTurn(spread, isDragged: false);
     }
 
-    private static bool IsPlayerBusy()
+    protected override GameObject BuildContents(Transform pageSpace, Transform stand, Shapes shapes)
     {
-        InteractionLockBroker broker = InteractionLockBroker.FindOrNull();
-        if (broker == null)
-        {
-            return false;
-        }
-
-        // Standing at a console holds a lock too, and that is just where the book is wanted. Menus, cutscenes and
-        // other held items are what should stop the key.
-        string labels = broker.GetActiveLockLabels() ?? "";
-        int consoles = labels.Split(ConsoleLock).Length - 1;
-        return broker.ActiveRequestCount > consoles;
+        _model = new NotebookModel(pageSpace, shapes, _book.Tabs);
+        GameObject holder = NotebookModel.BuildHolder(stand, shapes);
+        return holder;
     }
 
-    private void Build()
+    protected override void OnBuilt()
     {
-        PickUpZoomTarget? manual = FindManual();
-        Material? surface = FindSurface();
-        if (manual == null || surface == null || manual.transform.Find(TextName) == null)
-        {
-            if (!_hasWarned)
-            {
-                _hasWarned = true;
-                _log.Warning("The game's calculator manual was not found, so there is no notebook. The tables are still in firing-tables.txt.");
-            }
-
-            return;
-        }
-
-        if (manual.IsHeld || manual.IsMoving)
-        {
-            return;
-        }
-
-        GameObject item = UnityEngine.Object.Instantiate(manual.gameObject, manual.transform.parent, false);
-        // The cursor's tooltip uses this name.
-        item.name = "Firing tables";
-        item.transform.localPosition = RestingPlace;
-        item.transform.localRotation = manual.transform.localRotation;
-        item.transform.localScale = Vector3.one * RestingSize;
-
-        GameObject text = UnityEngine.Object.Instantiate(manual.transform.Find(TextName).gameObject);
-        text.SetActive(false);
-        RemoveManualParts(item.transform);
-
-        // The manual lies in its own x and z, facing y. This is the way its text is turned.
-        GameObject page = new("Page space");
-        page.transform.SetParent(item.transform, false);
-        page.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.back);
-
-        _model = new NotebookModel(page.transform, surface, text, _book.Tabs);
-        UnityEngine.Object.Destroy(text);
-
-        _holder = NotebookModel.BuildHolder(manual.transform.parent, surface);
-        _holder.transform.localPosition = RestingPlace;
-        _holder.transform.localRotation = item.transform.localRotation * page.transform.localRotation;
-
-        _pickUp = item.GetComponent<PickUpZoomTarget>();
-        _pickUp.positionOffset = new Vector3(0, 0, HoldingDistance);
-        _pickUp.focusScaleMultiplier = Vector3.one;
-        _interactable = item.GetComponent<Interactable>();
-        BoxCollider collider = item.GetComponent<BoxCollider>();
-        collider.center = Vector3.zero;
-        collider.size = new Vector3(0.30f, 0.05f, 0.35f);
-
-        // The manual's click toggles it. This book tells a first click from a second one itself.
-        item.GetComponent<LookAtTarget>().onClickDown = new UnityEvent();
-        Transform shield = item.transform.Find("Close Collider");
-        if (shield != null)
-        {
-            shield.GetComponent<LookAtTarget>().onClickDown = new UnityEvent();
-            shield.localScale = new Vector3(0.55f, 0.02f, 0.36f);
-            shield.gameObject.SetActive(false);
-        }
-
-        item.SetActive(true);
-        _item = item;
         _open = 0;
         _wantsOpen = false;
         _wasHeld = false;
         _turn = null;
         _press = null;
         ShowSpread();
-        _log.Msg("The notebook is in its holder, to the right of the artillery computer.");
-    }
-
-    private static PickUpZoomTarget? FindManual()
-    {
-        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<PickUpZoomTarget>()))
-        {
-            PickUpZoomTarget manual = found.Cast<PickUpZoomTarget>();
-            if (manual.gameObject.name == ManualName && manual.gameObject.scene.IsValid())
-            {
-                return manual;
-            }
-        }
-
-        return null;
-    }
-
-    // Any plain lit material will do. Its textures and colour are replaced, but its shader must be one the game kept.
-    private static Material? FindSurface()
-    {
-        Material? fallback = null;
-        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<Material>()))
-        {
-            Material material = found.Cast<Material>();
-            if (material.shader == null || material.shader.name != "Universal Render Pipeline/Lit" || material.renderQueue > 2000)
-            {
-                continue;
-            }
-
-            if (material.shaderKeywords.Length == 0)
-            {
-                return material;
-            }
-
-            // A metal map would turn the paper to metal once its texture is gone.
-            if (fallback == null && !material.IsKeywordEnabled("_METALLICSPECGLOSSMAP"))
-            {
-                fallback = material;
-            }
-        }
-
-        return fallback;
-    }
-
-    private static void RemoveManualParts(Transform item)
-    {
-        for (int index = item.childCount - 1; index >= 0; index--)
-        {
-            GameObject child = item.GetChild(index).gameObject;
-            if (child.name is not ("Close Collider" or "SFX_clipboard_zoom"))
-            {
-                UnityEngine.Object.DestroyImmediate(child);
-            }
-        }
+        Log.Msg("The notebook is in its holder, to the right of the artillery computer.");
     }
 
     private void HandleMouse()
     {
-        if (_cursor == null)
-        {
-            _cursor = UnityEngine.Object.FindFirstObjectByType<DynamicCursorManager>();
-            if (_cursor == null)
-            {
-                return;
-            }
-        }
-
-        bool isPressed = _cursor._clickPressed;
-        bool isClick = isPressed && !_wasPressed;
-        _wasPressed = isPressed;
-
-        if (!IsHeld)
-        {
-            if (isClick && !_pickUp!.IsMoving && _cursor.CurrentHover != null && _cursor.CurrentHover == _interactable)
-            {
-                PickUp();
-            }
-
-            return;
-        }
-
-        if (_pickUp!.IsMoving || !TryFindCursor(out Vector2 point))
+        if (!IsHeld || IsMoving || Cursor == null || !TryFindOn(_model!.Root.parent, Cursor.Value, out Vector2 point))
         {
             return;
         }
 
+        // The page lies in the parent of the model, which doesn't shift when the book opens.
         if (_turn != null)
         {
-            DragTurn(point, isPressed);
+            DragTurn(point, IsPressed);
         }
         else if (_press != null)
         {
-            FollowPress(_press, point, isPressed);
+            FollowPress(_press, point, IsPressed);
         }
-        else if (isClick && !IsOpen)
+        else if (IsClick && !IsOpen)
         {
             ClickClosedBook(point);
         }
-        else if (isClick)
+        else if (IsClick)
         {
             ClickOpenBook(point);
         }
@@ -432,6 +256,19 @@ internal sealed class NotebookItem
         _press = null;
         _model!.HideSelection();
         CopyToClipboard(NotebookText.Copy(page, text, press.FirstLine, press.LastLine));
+        WriteOnCard(page, press.FirstLine);
+    }
+
+    /// <summary>A clicked row of a table goes on the card too.</summary>
+    public void WriteOnCard(NotebookPage page, int line)
+    {
+        if (page.ShellId == null || GameState.Mode == BallisticsMode.Standard)
+        {
+            return;
+        }
+
+        IReadOnlyList<FiringTableRow> rows = FiringTablePages.Page(page.ShellId, page.Number);
+        _card.TakeRow(page.ShellId, page.Number, rows, NotebookText.RowOfLine(line));
     }
 
 #if SELFTEST
@@ -452,7 +289,7 @@ internal sealed class NotebookItem
         NotepadSection notes = NotepadSection.ResolveByTag("MainNotes");
         if (notes == null)
         {
-            _log.Warning("The clipboard's notes were not found, so nothing was copied.");
+            Log.Warning("The clipboard's notes were not found, so nothing was copied.");
             return false;
         }
 
@@ -476,35 +313,6 @@ internal sealed class NotebookItem
         {
             TurnTo(_book.Spread - 1);
         }
-    }
-
-    /// <summary>Where the cursor meets the page, in the measurements of <see cref="NotebookLayout"/>.</summary>
-    private bool TryFindCursor(out Vector2 point)
-    {
-        point = Vector2.zero;
-        Camera camera = _cursor!.raycastCamera;
-        if (camera == null)
-        {
-            camera = Camera.main;
-        }
-
-        if (camera == null)
-        {
-            return false;
-        }
-
-        // The page lies in the parent of the model, which doesn't shift when the book opens.
-        Transform page = _model!.Root.parent;
-        Ray ray = camera.ScreenPointToRay(TeleprinterLineRangeSelector3D.GetCursorScreenPositionFromManager(_cursor));
-        Plane plane = new(page.forward, page.position);
-        if (!plane.Raycast(ray, out float distance))
-        {
-            return false;
-        }
-
-        Vector3 local = page.InverseTransformPoint(ray.GetPoint(distance));
-        point = new Vector2(local.x, local.y);
-        return true;
     }
 
     private void StartTurn(int to, bool isDragged)
@@ -606,7 +414,7 @@ internal sealed class NotebookItem
         _wasHeld = isHeld;
 
         float goal = _wantsOpen ? 1 : 0;
-        bool isOnItsWayUp = _wantsOpen && _pickUp!.IsMoving;
+        bool isOnItsWayUp = _wantsOpen && IsMoving;
         if (_open == goal || isOnItsWayUp)
         {
             return;

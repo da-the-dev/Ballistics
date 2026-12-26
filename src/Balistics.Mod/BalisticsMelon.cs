@@ -3,7 +3,7 @@ using MelonLoader;
 using MelonLoader.Preferences;
 using UnityEngine.InputSystem;
 
-[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.2.0", "Balistics contributors")]
+[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.3.0", "Balistics contributors")]
 // The names MelonLoader prints in Latest.log: developer first, then game.
 [assembly: MelonGame("Iron Nest", "Iron Nest Heavy Turret Simulator")]
 // The patches are applied by hand, after checking for a mod that patches the same methods.
@@ -21,7 +21,10 @@ public sealed class BalisticsMelon : MelonMod
     private MelonPreferences_Entry<bool>? _realFlightTime;
     private MelonPreferences_Entry<double>? _latitude;
     private MelonPreferences_Entry<Key>? _tableKey;
+    private readonly HandCard _card = new();
     private NotebookItem? _notebook;
+    private CalculatorItem? _calculator;
+    private string _cardMission = "";
     private WeatherPrinter? _weather;
     private Conditions? _printedWeather;
     private bool _patched;
@@ -100,12 +103,13 @@ public sealed class BalisticsMelon : MelonMod
 
         _patched = true;
         GameState.Log = LoggerInstance;
-        _notebook = new NotebookItem(LoggerInstance);
+        _notebook = new NotebookItem(LoggerInstance, _card);
+        _calculator = new CalculatorItem(LoggerInstance, _card);
         _weather = new WeatherPrinter(LoggerInstance);
         GameState.Weather = _weather;
         ApplySettings();
 #if SELFTEST
-        _selfTest = new SelfTest.SelfTestRunner(this, _notebook);
+        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card);
 #endif
         LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Mode: {_mode!.Value}. Air effect: {GameState.AirEffect}. Notebook: {_tableKey!.Value}.");
     }
@@ -120,6 +124,13 @@ public sealed class BalisticsMelon : MelonMod
         if (GameState.Refresh())
         {
             _weather!.Update(GameState.Mission);
+            // The card was for the last mission's targets.
+            if (GameState.Mission != _cardMission)
+            {
+                _cardMission = GameState.Mission;
+                _card.Clear();
+            }
+
             Conditions weather = GameState.Conditions;
             if (weather != _printedWeather)
             {
@@ -140,6 +151,7 @@ public sealed class BalisticsMelon : MelonMod
         isAvailable = true;
 #endif
         _notebook!.Update(isAvailable, keyPressed);
+        _calculator!.Update(isAvailable);
     }
 
     private void ApplySettings()

@@ -1,5 +1,6 @@
 using Balistics.Core;
 using Il2Cpp;
+using Il2CppTMPro;
 using MelonLoader;
 using UnityEngine;
 
@@ -19,14 +20,18 @@ internal sealed class SelfTestRunner
     private readonly MelonLogger.Instance _log;
     private readonly BalisticsMelon _melon;
     private readonly NotebookItem _notebook;
+    private readonly CalculatorItem _calculator;
+    private readonly HandCard _card;
     private readonly Queue<(float Seconds, Action Step)> _steps = new();
     private int _failures;
     private float _nextStep = SecondsBeforeStart;
 
-    public SelfTestRunner(BalisticsMelon melon, NotebookItem notebook)
+    public SelfTestRunner(BalisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandCard card)
     {
         _melon = melon;
         _notebook = notebook;
+        _calculator = calculator;
+        _card = card;
         _log = melon.LoggerInstance;
 
         // Each step waits for the seconds before it, so that animations can finish.
@@ -57,6 +62,16 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((3, () => Check("The key opens it where it was", _notebook.IsOpen && _notebook.Spread == 33)));
         _steps.Enqueue((0.1f, _notebook.PressKey));
         _steps.Enqueue((2, () => Check("The key puts it back", !_notebook.IsHeld)));
+        _steps.Enqueue((0.1f, FillCardFromBook));
+        _steps.Enqueue((0.5f, _calculator.PickUp));
+        _steps.Enqueue((2, () => Check("The calculator is picked up", _calculator.IsHeld)));
+        _steps.Enqueue((0.1f, TakeMeasurement));
+        _steps.Enqueue((0.5f, WorkTheSum));
+        _steps.Enqueue((2.5f, () => Screenshot("calculator")));
+        _steps.Enqueue((0.5f, CheckPrintedCard));
+        _steps.Enqueue((0.1f, CircleTheCrank));
+        _steps.Enqueue((0.1f, _calculator.PutBack));
+        _steps.Enqueue((2, () => Check("The calculator goes back", !_calculator.IsHeld)));
         _steps.Enqueue((0.1f, PrintWeather));
         _steps.Enqueue((1, LookAtDesk));
         _steps.Enqueue((1, () => Screenshot("rest")));
@@ -154,6 +169,133 @@ internal sealed class SelfTestRunner
         Check("The real card has the corrected bearing", card.savedBearingToTarget == bearing + printer.bearingSuffix && bearing != "120.0");
         Check("The real card has the flight time", card.savedTimeToTarget == seconds + printer.timeToTargetSuffix);
         UnityEngine.Object.Destroy(card.gameObject);
+    }
+
+    // A click on the 10 km row of the AP charge 3 page writes it on the card.
+    private void FillCardFromBook()
+    {
+        GameState.Mode = BallisticsMode.Full;
+        _card.Clear();
+        _notebook.WriteOnCard(new NotebookPage("AP", 3), 4 + 10);
+        _log.Msg($"SELFTEST info: card {_card.ShellText} {_card.ChargeText}, {_card.RowLabel} {_card.RowText}, gap {_card.GapText}.");
+        Check("The row is on the card", _card.ShellText == "AP" && _card.RowLabel == "10 KM" && _card.RowText.Length > 0);
+        NotepadSection.ResolveByTag("MarkerNotes").Write("87.3\u00b0 / 10.15km");
+    }
+
+    // Clicks the measurement on the clipboard, where it is on screen.
+    private void TakeMeasurement()
+    {
+        NotepadSection section = NotepadSection.ResolveByTag("MarkerNotes");
+        TMP_Text text = section.TargetText;
+        _log.Msg($"SELFTEST info: the clipboard's measurements are {(text.isActiveAndEnabled ? "shown" : "hidden")}: '{text.text}'.");
+        TMP_TextInfo letters = text.textInfo;
+        if (!text.isActiveAndEnabled || letters.lineCount == 0)
+        {
+            _log.Msg("SELFTEST info: the clipboard can't be clicked here, so the measurement is set directly.");
+            _card.Measure(new MapMeasurement(87.3, 10.15));
+            return;
+        }
+
+        TMP_LineInfo line = letters.lineInfo[letters.lineCount - 1];
+        float x = text.rectTransform.rect.center.x;
+        Vector2 screen = Camera.main.WorldToScreenPoint(
+            text.transform.TransformPoint(new Vector3(x, (line.ascender + line.descender) / 2, 0)));
+        _calculator.Press(screen);
+        _calculator.Release(screen);
+        Check("A clicked measurement goes on the card", _card.RangeText == "10.15 km" && _card.BearingText == "87.3");
+        Check("The calculator stays up after a click on the clipboard", _calculator.IsHeld);
+    }
+
+    private void ClickAt(Point3 point)
+    {
+        Vector2 screen = _calculator.ScreenPointOf(point);
+        _calculator.Press(screen);
+        _calculator.Release(screen);
+    }
+
+    private void Click(CalculatorControl control)
+    {
+        ClickAt(CalculatorLayout.ControlPoint(control, _calculator.Machine.Carriage));
+    }
+
+    private void SetLevers(int number)
+    {
+        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        {
+            ClickAt(CalculatorLayout.LeverDigit(lever, CrankMachine.Digit(number, lever)));
+        }
+    }
+
+    // AP at 10.15 km, clicked through the machine's own controls.
+    private void WorkTheSum()
+    {
+        SetLevers(1718);
+        Check($"Levers clicked to 1718: {_calculator.Machine.Setting}", _calculator.Machine.Setting == 1718);
+        Click(CalculatorControl.ShiftKey);
+        Click(CalculatorControl.ShiftKey);
+        Click(CalculatorControl.Crank);
+        Click(CalculatorControl.ClearTurns);
+        SetLevers(228);
+        _calculator.Scroll(_calculator.ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, 2)), -1);
+        Click(CalculatorControl.Crank);
+        _calculator.Scroll(_calculator.ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, 1)), -1);
+        for (int turn = 0; turn < 5; turn++)
+        {
+            Click(CalculatorControl.Crank);
+        }
+
+        CrankMachine machine = _calculator.Machine;
+        Check($"The machine reads {machine.Result} after {machine.Turns} turns", machine.Result == 175220 && machine.Turns == 15);
+        Vector2 wheel = _calculator.ScreenPointOnCard(CardLayout.RangeWheelX(3), CardLayout.RangeWheelY);
+        _calculator.Scroll(wheel, 1);
+        Check($"A card wheel turns: {_card.RangeText}", _card.RangeText == "10.16 km");
+        _calculator.Scroll(wheel, -1);
+        Click(CalculatorControl.ResultWindow);
+        Check($"The card has the elevation: {_card.ElevationText}", _card.ElevationText == "17.52");
+        Check("The calculator is still held", _calculator.IsHeld);
+    }
+
+    private void CheckPrintedCard()
+    {
+        FireMissionCardPrinter printer = UnityEngine.Object.FindFirstObjectByType<FireMissionCardPrinter>();
+        if (printer.spawnedCardInstances == null || printer.spawnedCardInstances.Count == 0)
+        {
+            Check("A card came out of the printer", false);
+            return;
+        }
+
+        GameObject instance = printer.spawnedCardInstances[printer.spawnedCardInstances.Count - 1];
+        FireMissionCard paper = instance.GetComponentInChildren<FireMissionCard>(true);
+        _log.Msg($"SELFTEST info: printed '{paper.savedShellType}' '{paper.savedPowderCharge}' '{paper.savedGunElevation}' '{paper.savedDistanceToTarget}' '{paper.savedBearingToTarget}'.");
+        Check("The printed card has the elevation", paper.savedGunElevation.StartsWith("17", StringComparison.Ordinal) && paper.savedGunElevation.EndsWith('\u00b0'));
+        Check("The printed card has the range and bearing", paper.savedDistanceToTarget.EndsWith("km", StringComparison.Ordinal) && paper.savedBearingToTarget.StartsWith("87", StringComparison.Ordinal));
+        printer.spawnedCardInstances.Remove(instance);
+        UnityEngine.Object.Destroy(instance);
+    }
+
+    // A drag in a circle around the crank's hub, clockwise and then back.
+    private void CircleTheCrank()
+    {
+        Click(CalculatorControl.ClearResult);
+        long setting = _calculator.Machine.Setting;
+        Circle(-1);
+        Check($"Circling clockwise adds: {_calculator.Machine.Result}", _calculator.Machine.Result == setting);
+        Circle(1);
+        Check($"Circling back takes away: {_calculator.Machine.Result}", _calculator.Machine.Result == 0);
+    }
+
+    private void Circle(int way)
+    {
+        Vector2 start = _calculator.ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.Crank, 0));
+        Vector2 hub = _calculator.CrankHubOnScreen;
+        _calculator.Press(start);
+        for (int step = 1; step <= 40; step++)
+        {
+            Vector2 turned = Quaternion.Euler(0, 0, way * step * 9.2f) * (Vector3)(start - hub);
+            _calculator.Move(hub + turned);
+        }
+
+        _calculator.Release(start);
     }
 
     private void PrintWeather()

@@ -87,7 +87,22 @@ a book by the artillery computer that is also written to a text file for printin
 2. Rotation and wind are off in that mission.
 3. If playtests still drag, add time or an easier table before weakening the arc.
 
-### 4. High-angle fire
+### 4. Working by hand
+
+A crank calculator and a hand-written fire mission card. The book writes a table row on the card, the clipboard or the
+card's wheels give range and bearing, the machine finds the elevation between rows, and the game's printer turns the
+card into one of its own. The design was agreed on a Blender model (`../design/calculator-review.blend`).
+
+Agreed next, in order:
+
+1. **Jamming.** While a counter-battery timer runs, near misses bend levers. A hit the Nest survives breaks the
+   machine. It can be switched off.
+2. **The story,** off by default. The computer is under canvas, "awaiting delivery", for the first three missions, and
+   mission 1 teaches the book and the crank. It arrives for the first counter-battery mission, breaks in The Gorge, and
+   a repair card costs 70 requisition points afterwards. Skirmishes always have everything. The mod keeps its own
+   record and never writes the game's saves.
+
+### 5. High-angle fire
 
 Past the peak, more elevation means less range. The computer returns the low
 solution by default. Showing the high one is a later option.
@@ -110,6 +125,7 @@ solution by default. Showing the high one is a later option.
 | M2 Solver | Done, covered by unit tests |
 | M3 Arc in the game | Patches checked by the self-test. **Not yet played in a mission** |
 | M4 Firing table | A notebook, checked by the self-test from the main menu. **Not yet used in a mission** |
+| M4b Hand calculator | Built and checked by the self-test from the main menu. **Not yet used with a mouse** |
 | M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
 | M6 Tuning | Per-shell mass and drag are estimates. **No campaign playthrough yet** |
 
@@ -125,6 +141,8 @@ The self-test can't reach these without writing campaign progress:
 4. A broken-computer mission is detected (Full stays calm) and can be beaten with
    the table.
 5. The tutorial and any step that waits for a particular elevation still advance.
+6. By hand: the crank can be circled, levers and clipboard lines dragged, the card stays clear of the clipboard, and
+   the printed card can be picked up and used.
 
 ## Risks
 
@@ -138,7 +156,7 @@ The self-test can't reach these without writing campaign progress:
 
 ## Open questions
 
-1. Which mission had the broken computer? It is the one to play for M4.
+1. The broken computer is in The Gorge, the seventh campaign mission. It is the one to play for M4.
 2. Full uses real Earth rotation, about 100 m at 30 km, with wind as the
    correction that matters. Should rotation be exaggerated?
 3. Is the folder spelling "Balistics" intended? The English spelling is "Ballistics".

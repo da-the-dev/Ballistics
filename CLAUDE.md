@@ -15,6 +15,9 @@ the design is in [PLAN.md](PLAN.md).
 - The guns are 800 mm but `ShellCatalog` describes 203 mm shells. `Shell.WithAirEffect` turns one into the other.
 - The notebook is a copy of the game's calculator manual with our own shapes in it. The design file, with the game's
   models as a backdrop, is `../design/notebook-review.blend`. Never commit it.
+- `DeskItem` turns a copy of the manual into something to pick up; the notebook and calculator are two. What a click
+  hits is worked out in Core (`CalculatorLayout`, `CardLayout`), from the same numbers the models are built with. The
+  calculator's design file is `../design/calculator-review.blend`. Never commit it.
 - Text in Unity's default font draws nothing here, with no error. Use one of the game's fonts.
 - The compiler folded some small methods into their callers, so a patch on them never fires even though calling them
   from a test works. Test through what the player does, such as the Calculate button.

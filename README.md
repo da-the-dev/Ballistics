@@ -39,6 +39,36 @@ for the wind by hand. Every page is also written to
 `UserData/Balistics/firing-tables.txt` in the game folder, for printing. Interpolating between two rows lands within
 0.25 km.
 
+### Working by hand
+
+A crank calculator sits on a shelf under the firing table book, with a fire mission card you fill in yourself.
+
+1. Click a row in the book. The card gets the shell, the charge, that row's range and elevation, and the gap to the
+   next row. Pick the row just below your range.
+2. Click the calculator to pick it up. The card comes up beside it.
+3. Click a measurement such as `99.5° / 11.03km` on your clipboard, or drag it onto the card, for the range and
+   bearing. You can also turn the card's small wheels by clicking, dragging or scrolling them.
+4. Work out the elevation between the two rows (see below).
+5. Click the result dials. The elevation goes on your card, and the printer by the computer prints it as a fire
+   mission card.
+
+| To | Do this |
+|---|---|
+| Set a lever | Click a number beside it, drag up or down, or scroll |
+| Turn the crank | Circle the mouse around it: clockwise adds, the other way subtracts. A click or a scroll step also turns it |
+| Shift the carriage | Click the red key, or scroll over it |
+| Clear the result or the turn counter | Click the wing nut at that end |
+| Put it back | Click beside the machine, or press Esc |
+
+For AP at 10.15 km on charge 3, the book gives 17.18 at 10 km and 2.28 more at 11 km. You want 0.15 of that gap:
+
+1. Set 1718 on the levers, click the red key twice, turn once, and clear the turn counter.
+2. Set 228, scroll the key down one place and turn once, then down again and turn five times.
+3. The result reads 17.52, and the turn counter reads 15, your 0.15.
+
+The red lever is the ones digit of an elevation, so line the numbers up on it. The two darker result dials only build
+up hundredths.
+
 Arc and Full keep your scores off the leaderboards, and the mod does nothing in multiplayer.
 
 The settings are in the `Balistics` section of `UserData/MelonPreferences.cfg`, and ModLoader can edit them:
