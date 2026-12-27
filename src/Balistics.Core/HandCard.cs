@@ -32,6 +32,9 @@ public sealed class HandCard
 
     public double? Elevation { get; private set; }
 
+    /// <summary>Range and bearing as clicked on the map, before any wheel was turned. Null if typed by hand.</summary>
+    public Polar? Measured { get; private set; }
+
     /// <summary>A card needs at least a shell and an elevation before it is worth printing.</summary>
     public bool CanPrint => ShellId != null && Elevation != null;
 
@@ -60,6 +63,7 @@ public sealed class HandCard
         ArgumentNullException.ThrowIfNull(measurement);
         BearingDegrees = Bearing.Normalize(Math.Round(measurement.BearingDegrees, 1));
         RangeKilometres = Math.Round(measurement.RangeKilometres, 2);
+        Measured = new Polar(RangeKilometres.Value, BearingDegrees.Value);
         Elevation = null;
     }
 
@@ -99,6 +103,7 @@ public sealed class HandCard
         RangeKilometres = null;
         BearingDegrees = null;
         Elevation = null;
+        Measured = null;
     }
 
     // What is written in each field, blank when unknown.

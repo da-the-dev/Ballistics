@@ -1,0 +1,77 @@
+namespace Balistics.Core;
+
+/// <summary>A range and compass bearing, both measured from the gun.</summary>
+public sealed record Polar(double RangeKilometres, double BearingDegrees);
+
+/// <summary>
+/// The working the books teach, done without a single slip. It is not exact: it takes a straight line between two
+/// rows of a table, and treats wind across and along the shot separately.
+/// </summary>
+public static class BookWorking
+{
+    /// <summary>The range and bearing to lay after correcting a map reading for wind and the Earth's turning.</summary>
+    public static Polar Correct(IReadOnlyList<FiringTableRow> rows, Polar measured, Conditions weather)
+    {
+        ArgumentNullException.ThrowIfNull(measured);
+        ArgumentNullException.ThrowIfNull(weather);
+        double range = measured.RangeKilometres;
+        double bearing = measured.BearingDegrees;
+        if (weather.IsCalm)
+        {
+            return measured;
+        }
+
+        double angle = (weather.WindFromDegrees - bearing) * Math.PI / 180;
+        double share = weather.WindMetresPerSecond / 10;
+        // Positive HEAD drops the shell short, so it is added to the range. A tailwind makes it negative.
+        double head = Between(rows, range, row => row.HeadwindMetres) * share * Math.Cos(angle);
+        // Turn towards the wind: positive when it comes from the right.
+        double cross = Between(rows, range, row => row.CrosswindDegrees) * share * Math.Sin(angle);
+
+        if (weather.EarthRotation)
+        {
+            // The page's rule: 0.07 degrees left at 10 km and 0.17 at 30 km, at 50 degrees north.
+            double strength = Math.Sin(weather.LatitudeDegrees * Math.PI / 180) / Math.Sin(50 * Math.PI / 180);
+            cross -= (0.02 + (0.005 * range)) * strength;
+        }
+
+        return new Polar(range + (head / 1000), Bearing.Normalize(bearing + cross));
+    }
+
+    /// <summary>
+    /// The elevation for a range, split between the two nearest rows as they are printed. Null past the table's end.
+    /// </summary>
+    public static double? Elevation(IReadOnlyList<FiringTableRow> rows, double rangeKilometres)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0 || rangeKilometres < 0 || rangeKilometres > rows[^1].RangeKilometres)
+        {
+            return null;
+        }
+
+        int index = Math.Min((int)rangeKilometres, rows.Count - 2);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        double below = Math.Round(rows[index].ElevationDegrees, 2);
+        double gap = Math.Round(Math.Round(rows[index + 1].ElevationDegrees, 2) - below, 2);
+        return Math.Round(below + (gap * (rangeKilometres - index)), 2);
+    }
+
+    // A column's value at a range. Past the end of the table it stays at the last row's.
+    private static double Between(
+        IReadOnlyList<FiringTableRow> rows, double rangeKilometres, Func<FiringTableRow, double> column)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count < 2)
+        {
+            return 0;
+        }
+
+        int index = Math.Clamp((int)rangeKilometres, 0, rows.Count - 2);
+        double part = Math.Clamp(rangeKilometres - index, 0, 1);
+        return column(rows[index]) + ((column(rows[index + 1]) - column(rows[index])) * part);
+    }
+}
