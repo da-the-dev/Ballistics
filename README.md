@@ -51,10 +51,6 @@ warn you: choose More info, then Run anyway.
 To remove the mod, use Windows' list of apps if you ran the installer, or `Uninstall Ballistics.bat` in the game folder
 if you used the script.
 
-> [!IMPORTANT]
-> Turn IronNestBallistics off first. It changes the same parts of the game, so Ballistics stays off while it is loaded
-> and says so in the log. Don't install MelonLoader alongside BepInEx.
-
 > [!NOTE]
 > The mod is played and tested on a Mac, running the game in CrossOver. On Windows it has been installed and started,
 > but not played. Reports are welcome.
