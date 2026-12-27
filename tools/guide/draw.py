@@ -225,6 +225,10 @@ b.dials(440, 470, "00000000", dim=2, cell=45)
 b.text(228, 558, "TURNS", typed(22), GILT, "mm")
 b.text(618, 558, "RESULT", typed(22), GILT, "mm")
 b.disc(665, 540, 5, RED, outline=None)
+# What a turn is worth, over each window of TURNS, and the arrow over the one that counts next.
+for place, worth in enumerate(("1000", "100", "10", "1")):
+    b.text(170 + 40 * place, 461, worth, typed(14), IVORY if worth == "1" else GILT, "mm")
+b.d.polygon([p(278, 418), p(302, 418), p(290, 442)], fill=BRASS)
 b.wing(100, 498)
 b.wing(832, 498)
 b.key(132, 540, 36)
@@ -241,6 +245,7 @@ for words, x, y, tx, ty in (
 b.header(780, 1, "RESULT is your running total")
 b.text(20, 860, "Each turn of the crank adds the levers to it.", hand(38))
 b.text(20, 912, "The red dot is the decimal point for angles.", hand(38))
+b.text(20, 964, "Click the crank to add. Shift-click takes away.", hand(38))
 
 b.header(1060, 2, "TURNS is what you multiplied by")
 b.text(20, 1140, "It counts your cranking. Read it with a point", hand(38))
@@ -254,6 +259,7 @@ b.text(560, 1352, "7 more, one place down: 0.57", typed(30), anchor="mm")
 b.header(1480, 3, "The red key sets what a turn is worth")
 b.text(20, 1560, "Each place to the right makes it ten times more.", hand(38))
 b.text(20, 1612, "far left: 0.01    one right: 0.1    two right: 1", typed(32))
+b.text(20, 1672, "The lit number under the arrow counts next.", hand(38))
 
 b.header(1760, 4, "To start again")
 b.wing(130, 1860, 1.2)

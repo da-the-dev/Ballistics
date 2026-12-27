@@ -256,6 +256,25 @@ def housing(m):
     for x, out in ((left - 0.012, -1), (right + 0.012, 1)):
         m.lathe(part, "steel", (x, 0.009, -0.048), (out, 0, 0), [(0.0033, 0), (0.0055, 0.002), (0.005, 0.005), (0.002, 0.007)], 12)
 
+    turn_arrow(m)
+
+
+def turn_arrow(m):
+    """A brass arrow on the drum, over the place where the turn counter's next window to change always stands."""
+    # Under the turn counter's first window when the carriage is at home, just below the name plate.
+    x = UNITS_X - (8 + 0.55) * PITCH
+    angle, radius = math.radians(-7), RADIUS + 0.0022
+
+    def on_drum(across, up, out):
+        # "up" runs up the drum and "out" stands off it.
+        return (x + across, HEIGHT + (radius + out) * math.sin(angle) + up * math.cos(angle),
+                -(radius + out) * math.cos(angle) + up * math.sin(angle))
+
+    corners = ((-0.0085, 0.008), (0.0085, 0.008), (0, -0.0085))
+    points = [on_drum(across, up, out) for out in (-0.0018, 0) for across, up in corners]
+    faces = [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]
+    m.solid("Housing", "brass", points, faces, bevel=0.0004)
+
 
 CARRIAGE = [(0.003, -0.050), (0.003, -0.104), (0.024, -0.104), (0.060, -0.076), (0.060, -0.056), (0.054, -0.050)]
 

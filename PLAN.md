@@ -93,7 +93,9 @@ a book on the gunnery desk, also written to a text file for printing.
 A crank calculator and a hand-written fire mission card. The book writes a table row on the card, the clipboard or the
 card's wheels give range and bearing, the machine finds the elevation between rows, and the game's printer turns the
 card into one of its own. The design was agreed on a Blender model (`../design/calculator-review.blend`). A gunnery
-guide drawn in the manuals' style explains it. All three are on a desk of their own, with a station like the game's
+guide drawn in the manuals' style explains it.
+The crank is clicked, with Shift to turn back: drawing circles with the mouse was tried and dropped. A fixed arrow
+shows which window of the turn counter the next turn counts in. All three are on a desk of their own, with a station like the game's
 consoles that holds the view on it.
 
 The desk and calculator are modelled by `tools/models/build.py` and wear the game's own materials. The lamp, pencils,
@@ -159,7 +161,7 @@ solution by default. Showing the high one is a later option.
 | M4 Firing table | A notebook. Used in skirmishes, not yet on a broken computer |
 | M4b Hand calculator | Used in skirmishes: shots laid by hand with printed cards, at a desk with its own station |
 | M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
-| Gunnery report | Checked by the self-test with a real shot at a made-up target. Not yet used in a mission |
+| Gunnery report | Checked by the self-test with a real shot at a made-up target. Used in the sandbox |
 | M6 Tuning | Per-shell mass and drag are estimates. No campaign playthrough yet |
 
 ### To check in a mission

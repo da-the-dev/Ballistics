@@ -43,6 +43,7 @@ internal sealed class CalculatorModel
     private readonly int[] _lit = new int[CrankMachine.LeverCount];
     private readonly Dial[] _result = new Dial[CrankMachine.ResultDigits];
     private readonly Dial[] _turns = new Dial[CrankMachine.TurnDigits];
+    private readonly TextMeshPro[] _turnWorth = new TextMeshPro[CrankMachine.TurnDigits];
 
     public CalculatorModel(Transform parent, Shapes shapes)
     {
@@ -63,8 +64,8 @@ internal sealed class CalculatorModel
 
     public Transform Root { get; }
 
-    /// <summary>The middle of the crank's circle, to drag around.</summary>
-    public Vector3 CrankHub => Root.TransformPoint(_crank.localPosition);
+    /// <summary>The turn counter's window under the arrow, where the next turn counts. 0 is the rightmost.</summary>
+    public int LitTurnPlace { get; private set; }
 
     public void SetLever(int index, float digit)
     {
@@ -83,7 +84,17 @@ internal sealed class CalculatorModel
     public void SetTurnDial(int place, float digit) => _turns[place].Show(digit);
 
     /// <param name="place">The carriage's place, in between while it moves.</param>
-    public void SetCarriage(float place) => _carriage.localPosition = new Vector3(place * Pitch, 0, 0);
+    public void SetCarriage(float place)
+    {
+        _carriage.localPosition = new Vector3(place * Pitch, 0, 0);
+        int nearest = Mathf.Clamp(Mathf.RoundToInt(place), 0, CrankMachine.TurnDigits - 1);
+        if (nearest != LitTurnPlace)
+        {
+            _turnWorth[LitTurnPlace].color = Unlit;
+            _turnWorth[nearest].color = Lit;
+            LitTurnPlace = nearest;
+        }
+    }
 
     public void SetCrank(float turns) => _crank.localRotation = Quaternion.Euler(CrankRestAngle + (turns * 360), 0, 0);
 
@@ -154,11 +165,38 @@ internal sealed class CalculatorModel
             _turns[place] = new Dial(_shapes, _carriage, (float)CalculatorLayout.TurnDialX(place), isDim: false);
         }
 
+        LetterTurnWorths();
+
         FrontText("RESULT", UnitsX - (3.5f * Pitch));
         FrontText("TURNS", UnitsX - (10.05f * Pitch));
 
         _wings[0] = Wing("WingTurns", CarriageLeft - 0.004f);
         _wings[1] = Wing("WingResult", UnitsX + 0.014f);
+    }
+
+    // What a turn is worth, above each window of the turn counter. The one under the arrow is lit.
+    private void LetterTurnWorths()
+    {
+        const float slope = 39.3f;
+        const float up = 0.0203f;
+        const float outwards = 0.0075f;
+        float cosine = Mathf.Cos(slope * Mathf.Deg2Rad);
+        float sine = Mathf.Sin(slope * Mathf.Deg2Rad);
+        int worth = 1;
+        for (int place = 0; place < CrankMachine.TurnDigits; place++)
+        {
+            string text = worth.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // The longer numbers are smaller, to stay over their own window.
+            float size = place < 2 ? 0.0095f : place == 2 ? 0.0088f : 0.0078f;
+            TextMeshPro label = _shapes.Label("Turn worth", _carriage, place == 0 ? Lit : Unlit, text, size);
+            label.transform.localPosition = new Vector3(
+                (float)CalculatorLayout.TurnDialX(place),
+                0.041f + (up * cosine) + (outwards * sine),
+                -0.087f + (up * sine) - (outwards * cosine));
+            label.transform.localRotation = Quaternion.Euler(slope, 0, 0);
+            _turnWorth[place] = label;
+            worth *= 10;
+        }
     }
 
     private void FrontText(string text, float x)

@@ -19,23 +19,6 @@ public class GestureTests
     }
 
     [Theory]
-    [InlineData(90, 60, 0.1, 30.0 / 360)]
-    [InlineData(60, 90, 0.1, -30.0 / 360)]
-    [InlineData(-170, 170, 0.1, 20.0 / 360)]
-    public void Clockwise_goes_forwards(double from, double to, double radius, double turns)
-    {
-        Assert.Equal(turns, CrankGesture.Turns(from, to, radius), 9);
-    }
-
-    [Theory]
-    [InlineData(0, 150, 0.1)]
-    [InlineData(0, -20, 0.005)]
-    public void A_wild_jump_or_a_tiny_circle_turns_nothing(double from, double to, double radius)
-    {
-        Assert.Equal(0, CrankGesture.Turns(from, to, radius));
-    }
-
-    [Theory]
     [InlineData(2, 0, 100, 2)]
     [InlineData(2, -160, 100, 0.4)]
     [InlineData(2, 500, 100, 3)]

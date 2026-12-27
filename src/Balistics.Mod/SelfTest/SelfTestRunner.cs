@@ -78,8 +78,11 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((2.5f, () => Screenshot("calculator")));
         _steps.Enqueue((0.5f, CheckPrintedCard));
         _steps.Enqueue((0.1f, ClickThePointers));
-        _steps.Enqueue((0.1f, CircleTheCrank));
+        _steps.Enqueue((0.1f, ShiftClickTheCrank));
         _steps.Enqueue((0.1f, DragTheKey));
+        _steps.Enqueue((1, () => Check(
+            $"The arrow's number is lit: place {_calculator.LitTurnPlace}",
+            _calculator.LitTurnPlace == _calculator.Machine.Carriage)));
         _steps.Enqueue((0.5f, CheckPointers));
         _steps.Enqueue((0.1f, _calculator.PutBack));
         _steps.Enqueue((2, () => Check("The calculator goes back", !_calculator.IsHeld)));
@@ -596,29 +599,20 @@ internal sealed class SelfTestRunner
         Check($"A click on a pointer works its own lever: {right} of 6", right == CrankMachine.LeverCount);
     }
 
-    // A drag in a circle around the crank's hub, clockwise and then back.
-    private void CircleTheCrank()
+    // A click turns the crank and adds, and with Shift it takes away. The counter's lit number follows the carriage.
+    private void ShiftClickTheCrank()
     {
         Click(CalculatorControl.ClearResult);
         long setting = _calculator.Machine.Setting;
-        Circle(-1);
-        Check($"Circling clockwise adds: {_calculator.Machine.Result}", _calculator.Machine.Result == setting);
-        Circle(1);
-        Check($"Circling back takes away: {_calculator.Machine.Result}", _calculator.Machine.Result == 0);
-    }
-
-    private void Circle(int way)
-    {
-        Vector2 start = _calculator.ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.Crank, 0));
-        Vector2 hub = _calculator.CrankHubOnScreen;
-        _calculator.Press(start);
-        for (int step = 1; step <= 40; step++)
-        {
-            Vector2 turned = Quaternion.Euler(0, 0, way * step * 9.2f) * (Vector3)(start - hub);
-            _calculator.Move(hub + turned);
-        }
-
-        _calculator.Release(start);
+        int carriage = _calculator.Machine.Carriage;
+        long worth = (long)Math.Pow(10, carriage);
+        Vector2 crank = _calculator.ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.Crank, carriage));
+        _calculator.Press(crank);
+        _calculator.Release(crank);
+        Check($"A click adds: {_calculator.Machine.Result}", _calculator.Machine.Result == setting * worth);
+        _calculator.Press(crank, isShifted: true);
+        _calculator.Release(crank);
+        Check($"A Shift-click takes away: {_calculator.Machine.Result}", _calculator.Machine.Result == 0);
     }
 
     private void PrintWeather()

@@ -61,8 +61,8 @@ calculator and the guide, as it does at the game's own consoles.
 | To | Do this |
 |---|---|
 | Set a lever | Click a number beside it, drag up or down, or scroll. The brass pointer is level with its number |
-| Turn the crank | Circle the mouse around it: clockwise adds, the other way subtracts. A click or a scroll step also turns it |
-| Shift the carriage | Drag the red key left or right. A click moves it one place |
+| Turn the crank | Click it. Shift-click turns it back, which subtracts. A scroll step turns it either way |
+| Shift the carriage | Drag the red key left or right. A click moves it one place. The turn counter's lit number, under the brass arrow, is what the next turn counts for |
 | Clear the result or the turn counter | Click the wing nut at that end |
 | Put it back | Click beside the machine, or press Esc |
 

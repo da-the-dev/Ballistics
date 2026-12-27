@@ -10,7 +10,7 @@ namespace Balistics.Mod;
 
 /// <summary>
 /// The crank calculator on its shelf by the artillery computer, with the card it fills in. Levers and the carriage
-/// key are dragged, the crank is circled or clicked, and a click on the result prints the card.
+/// key are dragged, the crank is clicked, with Shift to go back, and a click on the result prints the card.
 /// </summary>
 internal sealed class CalculatorItem : DeskItem
 {
@@ -70,7 +70,6 @@ internal sealed class CalculatorItem : DeskItem
     private enum DragKind
     {
         Lever,
-        Crank,
         ShiftKey,
         RangeWheel,
         BearingWheel,
@@ -87,10 +86,6 @@ internal sealed class CalculatorItem : DeskItem
         public Vector2 Start { get; init; }
 
         public string Text { get; init; } = "";
-
-        public float Angle { get; set; }
-
-        public float Part { get; set; }
 
         public float Travelled { get; set; }
 
@@ -191,7 +186,8 @@ internal sealed class CalculatorItem : DeskItem
         {
             if (IsClick)
             {
-                Press(screen);
+                Keyboard keyboard = Keyboard.current;
+                Press(screen, keyboard != null && keyboard.shiftKey.isPressed);
             }
         }
         else if (IsPressed)
@@ -235,7 +231,9 @@ internal sealed class CalculatorItem : DeskItem
     }
 
     /// <summary>The mouse button went down here.</summary>
-    public void Press(Vector2 screen)
+    /// <param name="screen">Where.</param>
+    /// <param name="isShifted">True while Shift is held, which turns the crank back.</param>
+    public void Press(Vector2 screen, bool isShifted = false)
     {
         CardHit onCard = CardAt(screen);
         if (onCard.Spot == CardSpot.RangeWheel || onCard.Spot == CardSpot.BearingWheel)
@@ -266,7 +264,7 @@ internal sealed class CalculatorItem : DeskItem
                 Move(screen);
                 break;
             case CalculatorControl.Crank:
-                _drag = new Drag { Kind = DragKind.Crank, Start = screen, Angle = AngleAroundCrank(screen) };
+                Turn(isShifted ? -1 : 1);
                 break;
             case CalculatorControl.ShiftKey:
                 _draggedCarriage = _machine.Carriage;
@@ -300,9 +298,6 @@ internal sealed class CalculatorItem : DeskItem
         {
             case DragKind.Lever:
                 SetLever(_drag.Index, NearestDigit(_drag.Index, screen.y));
-                break;
-            case DragKind.Crank:
-                Circle(_drag, screen);
                 break;
             case DragKind.ShiftKey:
                 SlideCarriage(_drag, screen);
@@ -339,17 +334,6 @@ internal sealed class CalculatorItem : DeskItem
             case DragKind.ShiftKey when isClick:
                 _machine.ShiftCarriage(1);
                 Play(_clunk);
-                break;
-            case DragKind.Crank when isClick:
-                Turn(1);
-                break;
-            case DragKind.Crank:
-                // Past half way, the crank goes on round. Otherwise it falls back.
-                if (Math.Abs(drag.Part) >= 0.5f)
-                {
-                    Turn(Math.Sign(drag.Part));
-                }
-
                 break;
             case DragKind.RangeWheel or DragKind.BearingWheel when isClick && drag.Steps == 0:
                 // A click on the upper half of a wheel turns it up, on the lower half down.
@@ -406,7 +390,7 @@ internal sealed class CalculatorItem : DeskItem
         return Eye!.WorldToScreenPoint(world);
     }
 
-    public Vector2 CrankHubOnScreen => Eye!.WorldToScreenPoint(_model!.CrankHub);
+    public int LitTurnPlace => _model!.LitTurnPlace;
 
     /// <summary>Where a point of the card is on screen.</summary>
     public Vector2 ScreenPointOnCard(double x, double y)
@@ -479,31 +463,6 @@ internal sealed class CalculatorItem : DeskItem
             _machine.MoveCarriageTo(nearest);
             Play(_clunk);
         }
-    }
-
-    private void Circle(Drag drag, Vector2 screen)
-    {
-        float angle = AngleAroundCrank(screen);
-        float radius = (screen - CrankHubOnScreen).magnitude / Screen.height;
-        drag.Part += (float)CrankGesture.Turns(drag.Angle, angle, radius);
-        drag.Angle = angle;
-        while (drag.Part >= 1)
-        {
-            Turn(1);
-            drag.Part -= 1;
-        }
-
-        while (drag.Part <= -1)
-        {
-            Turn(-1);
-            drag.Part += 1;
-        }
-    }
-
-    private float AngleAroundCrank(Vector2 screen)
-    {
-        Vector2 hub = CrankHubOnScreen;
-        return Mathf.Atan2(screen.y - hub.y, screen.x - hub.x) * Mathf.Rad2Deg;
     }
 
     private int NearestDigit(int lever, float screenY)
@@ -686,9 +645,7 @@ internal sealed class CalculatorItem : DeskItem
             : Mathf.MoveTowards(_shownCarriage, _machine.Carriage, CarriagePlacesPerSecond * seconds);
         _model.SetCarriage(_shownCarriage);
 
-        bool isCircling = _drag != null && _drag.Kind == DragKind.Crank;
-        float wanted = _crankTurns + (isCircling ? _drag!.Part : 0);
-        _shownCrank = isCircling ? wanted : Mathf.MoveTowards(_shownCrank, wanted, TurnsPerSecond * seconds);
+        _shownCrank = Mathf.MoveTowards(_shownCrank, _crankTurns, TurnsPerSecond * seconds);
         _model.SetCrank(_shownCrank);
 
         for (int wing = 0; wing < _wings.Length; wing++)
