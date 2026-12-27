@@ -82,7 +82,6 @@ rem A copy that is already there may be newer than this one, so leave it.
 if exist "%GAME%\Plugins\ModLoader.Mod.dll" goto has_modloader
 echo.
 echo ModLoader adds a Mods tab to the game's settings, to turn mods on and off and change their settings.
-echo It also keeps scores off the leaderboards while mods are running.
 set "ANSWER=y"
 set /p "ANSWER=Install ModLoader too? [Y/n] "
 if /I not "%ANSWER:~0,1%"=="y" goto check_dotnet
