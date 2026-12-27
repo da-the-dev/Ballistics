@@ -127,7 +127,8 @@ it are spent like any others.
 
 The mod keeps your scores off the leaderboards, and does nothing in multiplayer.
 
-The settings are in the `Ballistics` section of `UserData/MelonPreferences.cfg`, and ModLoader can edit them:
+The settings are in the `Ballistics` section of `UserData/MelonPreferences.cfg`. ModLoader can edit them, and lists
+them as Wind and drag strength, Realistic flight times and Battery latitude:
 
 | Setting | Default | Meaning |
 |---|---|---|

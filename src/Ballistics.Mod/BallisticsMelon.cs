@@ -2,7 +2,7 @@ using Ballistics.Core;
 using MelonLoader;
 using MelonLoader.Preferences;
 
-[assembly: MelonInfo(typeof(Ballistics.Mod.BallisticsMelon), "Ballistics", "1.10.0", "Ballistics contributors")]
+[assembly: MelonInfo(typeof(Ballistics.Mod.BallisticsMelon), "Ballistics", "1.10.1", "Ballistics contributors")]
 // The names MelonLoader prints in Latest.log: developer first, then game.
 [assembly: MelonGame("Iron Nest", "Iron Nest Heavy Turret Simulator")]
 // The patches are applied by hand, after checking for a mod that patches the same methods.
@@ -49,7 +49,13 @@ public sealed class BallisticsMelon : MelonMod
     /// <summary>ModLoader greys out the switch while this is false.</summary>
 #pragma warning disable CA1822 // ModLoader looks for an instance property.
     public bool CanToggleNow => !GameState.ShellInFlight;
+
+    /// <summary>Why the switch is greyed out, or empty. ModLoader finds it by name.</summary>
+    public string CannotToggleReason => GameState.ShellInFlight ? "A shell is in flight." : "";
 #pragma warning restore CA1822
+
+    /// <summary>Why the mod is keeping itself off, or empty. ModLoader finds it by name.</summary>
+    public string InactiveReason { get; private set; } = "";
 
     public override void OnInitializeMelon()
     {
@@ -57,14 +63,20 @@ public sealed class BallisticsMelon : MelonMod
         _airEffect = category.CreateEntry(
             "AirEffect",
             Shell.NormalAirEffect,
-            description: "How hard air and wind act on shells: 1 is a real 800 mm shell, 3 is normal, 5 is double.",
+            display_name: "Wind and drag strength",
+            description: "How hard the air pushes shells, from 1 to 5. 3 is normal. At 1, wind hardly moves them; " +
+                "5 doubles the drag.",
             validator: new ValueRange<int>(Shell.WeakestAirEffect, Shell.StrongestAirEffect));
         _realFlightTime = category.CreateEntry(
             "RealFlightTime",
             false,
-            description: "True gives physical flight times, about twice the game's. Mission timers were not made for them.");
+            display_name: "Realistic flight times",
+            description: "Long shots stay in the air about twice as long. Missions weren't timed for this.");
         _latitude = category.CreateEntry(
-            "Latitude", 50.0, description: "Degrees north, for Earth rotation.");
+            "Latitude",
+            50.0,
+            display_name: "Battery latitude",
+            description: "Degrees north. It changes how far the Earth's rotation pushes a shell.");
         GameState.UsedInRun = category.CreateEntry("UsedSinceRunStart", false, is_hidden: true);
         GameState.StoryRepaired = category.CreateEntry("StoryComputerRepaired", false, is_hidden: true);
 
@@ -81,6 +93,7 @@ public sealed class BallisticsMelon : MelonMod
             LoggerInstance.Warning(
                 $"{ConflictingAssembly} is loaded and changes the same things, so {Info.Name} stays off. " +
                 "Turn one of the two off and restart the game.");
+            InactiveReason = "IronNestBallistics is loaded. Turn one of the two off and restart.";
             return;
         }
 
@@ -95,6 +108,7 @@ public sealed class BallisticsMelon : MelonMod
         catch (Exception exception)
         {
             HarmonyInstance.UnpatchSelf();
+            InactiveReason = "The game could not be patched. It may have been updated.";
             LoggerInstance.Error($"Could not patch the game, so it plays as usual. Did it update? {exception}");
             return;
         }
