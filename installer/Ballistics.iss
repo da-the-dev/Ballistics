@@ -3,7 +3,9 @@
 ;
 ; Build with: ISCC /DFiles=<unzipped release zip> /DArt=<folder with the pictures> Ballistics.iss
 
-#define Version "1.10.1"
+#ifndef Version
+  #define Version "1.10.1"
+#endif
 #define GameExe "Iron Nest Heavy Turret Simulator.exe"
 #define MelonUrl "https://github.com/LavaGang/MelonLoader/releases/download/v0.7.3/MelonLoader.x64.zip"
 #define MelonHash "5b2b2f3d1cd42b59ec886c5bdc2663edae87a0097a4f4a8f58c0965a99dda416"
@@ -49,9 +51,9 @@ Source: "{#Files}\Mods\Ballistics.Mod.dll"; DestDir: "{app}\Mods"; Flags: ignore
 Source: "{#Files}\Mods\Ballistics.Mod.dll"; DestDir: "{app}\Mods"; DestName: "Ballistics.Mod.dll.disabled"; Flags: ignoreversion; Check: IsTurnedOff
 Source: "{#Files}\UserLibs\Ballistics.Core.dll"; DestDir: "{app}\UserLibs"; Flags: ignoreversion
 ; ModLoader stays when Ballistics is removed, and a copy that is already there may be newer.
-Source: "{#Files}\ModLoader\Plugins\ModLoader.Mod.dll"; DestDir: "{app}\Plugins"; Components: modloader; Flags: ignoreversion uninsneveruninstall; Check: NeedsModLoader
-Source: "{#Files}\ModLoader\UserLibs\ModLoader.Core.dll"; DestDir: "{app}\UserLibs"; Components: modloader; Flags: ignoreversion uninsneveruninstall; Check: NeedsModLoader
-Source: "{#Files}\ModLoader\Uninstall ModLoader.bat"; DestDir: "{app}"; Components: modloader; Flags: ignoreversion uninsneveruninstall; Check: NeedsModLoader
+Source: "{#Files}\ModLoader\Plugins\ModLoader.Mod.dll"; DestDir: "{app}\Plugins"; Components: modloader; Flags: ignoreversion uninsneveruninstall skipifsourcedoesntexist; Check: NeedsModLoader
+Source: "{#Files}\ModLoader\UserLibs\ModLoader.Core.dll"; DestDir: "{app}\UserLibs"; Components: modloader; Flags: ignoreversion uninsneveruninstall skipifsourcedoesntexist; Check: NeedsModLoader
+Source: "{#Files}\ModLoader\Uninstall ModLoader.bat"; DestDir: "{app}"; Components: modloader; Flags: ignoreversion uninsneveruninstall skipifsourcedoesntexist; Check: NeedsModLoader
 
 [UninstallDelete]
 ; ModLoader may have renamed the mod since it was installed.
