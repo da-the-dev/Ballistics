@@ -54,8 +54,9 @@ internal sealed class CardModel
         _bearing = Written(shapes, handwriting, -0.048f);
         Rule(shapes, -0.089f);
         Printed(shapes, "ELEVATION", -0.056f, -0.104f, 0.0105f);
-        _elevation = shapes.Label("Elevation", Root, RedPencil, "", 0.022f, handwriting, fromLeft: true);
-        _elevation.transform.localPosition = new Vector3(0.008f, -0.104f, -0.0004f);
+        // Any larger and five figures of this handwriting run off the paper.
+        _elevation = shapes.Label("Elevation", Root, RedPencil, "", 0.015f, handwriting, fromLeft: true);
+        _elevation.transform.localPosition = new Vector3(0.012f, -0.104f, -0.0004f);
         _hint = shapes.Label("Hint", Root, Pencil, "", 0.0072f, handwriting);
         _hint.transform.localPosition = new Vector3(0, -0.121f, -0.0004f);
 
