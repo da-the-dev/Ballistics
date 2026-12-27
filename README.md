@@ -27,7 +27,7 @@ firing tables and a crank calculator.
 
 [ModLoader](https://github.com/da-the-dev/ModLoader) ([Nexus Mods](https://www.nexusmods.com/ironnest/mods/109)) is
 optional. It adds a Mods tab to the game's settings clipboard, where you can turn Ballistics on and off and change its
-settings.
+settings. It asks GitHub at each start whether there is a newer ModLoader, which you can turn off.
 
 ## Install
 
