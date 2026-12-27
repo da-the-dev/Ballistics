@@ -211,3 +211,7 @@ afterwards.
 | `tests/Ballistics.Tests` | xUnit tests for Core |
 | `tools/models` | The Blender script for the desk and calculator, and its exporter |
 | `tools/guide` | Draws the gunnery guide's sheets |
+
+## License
+
+[GNU General Public License, version 3](LICENSE).
