@@ -87,7 +87,7 @@ internal sealed class StoryChecks
         }
         ));
         // Switched off while the clipboard is away, which is the harder way back.
-        steps.Enqueue((3, () => GameState.StoryEnabled = false));
+        steps.Enqueue((3, () => GameState.IsOn = false));
         steps.Enqueue((3, () => { }));
         steps.Enqueue((40, CheckSwitchedOff));
     }
@@ -101,7 +101,7 @@ internal sealed class StoryChecks
         guard.Patch(AccessTools.Method(typeof(ProgressionManager), nameof(ProgressionManager.SaveOperation)), prefix: skip);
         GameState.StoryRepaired!.Value = false;
         NoteTheGamesPlaces();
-        GameState.StoryEnabled = true;
+        GameState.IsOn = true;
         GameState.MissionForTest = "Story mission";
         GameState.StoryNumberForTest = 1;
     }

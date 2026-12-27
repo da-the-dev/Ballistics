@@ -73,7 +73,7 @@ internal sealed class ReportChecks
     private void Begin()
     {
         GameState.SandboxForTest = true;
-        GameState.Mode = BallisticsMode.Full;
+        GameState.IsOn = true;
         ShotLog.Clear();
     }
 

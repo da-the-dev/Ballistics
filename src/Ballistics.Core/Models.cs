@@ -1,13 +1,5 @@
 namespace Ballistics.Core;
 
-/// <summary>Standard is the untouched game, Arc adds gravity and drag, Full also adds wind and Earth rotation.</summary>
-public enum BallisticsMode
-{
-    Standard,
-    Arc,
-    Full,
-}
-
 /// <summary>What the solver needs to know about one charge of one gun.</summary>
 /// <param name="MaximumRangeKilometres">The game's own maximum range for the charge.</param>
 /// <param name="GameSpeedKilometresPerSecond">The game's shell speed, used to keep its flight times.</param>

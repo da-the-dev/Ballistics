@@ -33,7 +33,7 @@ Read from the game's code (`GameAssembly.dll`) and shell data:
 | Flight time everywhere but the computer | `ShellBlueprint.GetAdjustedShellSpeed` |
 | Computer | `ArtilleryComputer.OnCalculateButtonPressed`, through its `minElevation` and `maxElevation` |
 | Computer and card flight time | `TimeToTargetCalculator.HandleCalculationSuccess`, `FireMissionCard.ApplyTimeToTarget` |
-| Drift in Full | `GunController.FireShell`, `ShellVisual.Initialize`, `ImpactMarkerManager.LateUpdate` |
+| Drift | `GunController.FireShell`, `ShellVisual.Initialize`, `ImpactMarkerManager.LateUpdate` |
 | Corrected bearing | `FireMissionCard.Apply` |
 | Wind in High Command's orders | `Teleprinter.SubmitLines` |
 | Leaderboards | `LeaderboardManager.Leaderboard_StartRun`, `Leaderboard_CompleteRun`, `SteamLeaderboardScoreController.SubmitScoreInternal` |
@@ -60,14 +60,9 @@ shell ever disagree, that's a bug.
 
 ### 2. The extended computer
 
-| Setting | Computer behaviour |
-|---|---|
-| **Standard** | Untouched game ballistics |
-| **Arc** | Existing display shows the correct arc elevation |
-| **Full** | Also corrects for wind and Earth rotation, using the bearing dial |
-
-In Full, the computer needs one extra output: the **corrected bearing**. It is
-printed on the card. A second odometer on the computer is not built.
+The existing display shows the arc elevation, corrected for wind and Earth rotation. There are no modes to choose.
+The computer needs one extra output, the **corrected bearing**, which is printed on the card. A second odometer on the
+computer is not built.
 
 The computer shows corrections, and the player still turns the wheels. Nothing aims for you.
 
@@ -85,7 +80,7 @@ a book on the gunnery desk, also written to a text file for printing.
 
 1. Interpolating correctly must land inside the HE blast radius (0.25 km). A unit
    test proves this for every shell, charge and row.
-2. Rotation and wind are off in that mission. With the story on they stay on, and the player corrects by hand.
+2. Rotation and wind are off in that mission. In the story they stay on, and the player corrects by hand.
 3. If playtests still drag, add time or an easier table before weakening the arc.
 
 ### 4. Working by hand
@@ -101,7 +96,7 @@ consoles that holds the view on it.
 The desk and calculator are modelled by `tools/models/build.py` and wear the game's own materials. The lamp, pencils,
 compass, coffee can and bolts are the game's, copied while it runs, so the mod carries none of the game's files.
 
-**The story,** off by default (`Story.cs` has the rules). The computer is under a blanket for the first three
+**The story,** always on in the main campaign (`Story.cs` has the rules). The computer is under a blanket for the first three
 missions. Working by hand comes in one idea at a time: mission 1 is calm and teaches the book and the crank, mission 2
 adds wind, and mission 3 the Earth's rotation. It arrives for mission 4, the first with a counter-battery
 timer. The game breaks it in The Gorge, and from mission 8 it stays broken until a repair card is bought for 70
@@ -147,7 +142,7 @@ solution by default. Showing the high one is a later option.
   ourselves and say so clearly.
 - Write our own code. Using that mod to compare *results* is fine; copying its
   code needs the author's permission.
-- The game has Steam leaderboards. Block score submission in Arc and Full.
+- The game has Steam leaderboards. Block score submission while the mod is on.
 - Disable the mod in multiplayer sessions.
 - ModLoader's toggle contract is implemented, locked while a shell is in flight.
 
@@ -160,7 +155,7 @@ solution by default. Showing the high one is a later option.
 | M3 Arc in the game | Patches checked by the self-test. Fired in skirmishes |
 | M4 Firing table | A notebook. Used in skirmishes, not yet on a broken computer |
 | M4b Hand calculator | Used in skirmishes: shots laid by hand with printed cards, at a desk with its own station |
-| M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
+| M5 Wind and rotation | Built. The self-test checks range, time and card bearing. No second odometer |
 | Gunnery report | Checked by the self-test with a real shot at a made-up target. Used in the sandbox |
 | M6 Tuning | Per-shell mass and drag are estimates. No campaign playthrough yet |
 
@@ -169,12 +164,11 @@ solution by default. Showing the high one is a later option.
 The self-test can't reach these without writing campaign progress:
 
 1. Fire at all six charges. The impact, map marker, stopwatch and card agree.
-2. In Full, the shell lands on the target when laid on the card's bearing, and the
+2. The shell lands on the target when laid on the card's bearing, and the
    marker sits where the shell lands.
 3. The notebook can be reached and clicked, its pages can be dragged, and walking and aiming work after it is put back.
    The wind is in High Command's first orders, and a resumed save doesn't print it twice. Lines copy to the clipboard.
-4. A broken-computer mission is detected and can be beaten with the table. Full stays calm there unless the story is
-   on.
+4. A broken-computer mission is detected and can be beaten with the table. Outside the story it stays calm there.
 5. The tutorial and any step that waits for a particular elevation still advance.
 6. By hand: one swipe of a trackpad moves a lever one step, and the printed card can be picked up.
 
@@ -184,12 +178,12 @@ The self-test can't reach these without writing campaign progress:
 |---|---|
 | IL2CPP inlined a method, so a patch never fires | The self-test calls the game's methods; patch the caller instead |
 | Longer flights break mission timers | Flight times are scaled to the game's by default |
-| A mission waits for a vanilla elevation | Not checked. Play the tutorial in Standard if it stalls |
+| A mission waits for a vanilla elevation | Not checked. Turn the mod off for the tutorial if it stalls |
 | Light shells can't reach required targets | Keep the game's bands as a floor for mission-critical shells |
-| A game update changes the hooks | A failed patch removes them all, so the game stays Standard, and logs why |
+| A game update changes the hooks | A failed patch removes them all, so the game plays as usual, and logs why |
 
 ## Open questions
 
 1. The broken computer is in The Gorge, the seventh campaign mission. It is the one to play for M4.
-2. Full uses real Earth rotation, about 100 m at 30 km, with wind as the
+2. The mod uses real Earth rotation, about 100 m at 30 km, with wind as the
    correction that matters. Should rotation be exaggerated?

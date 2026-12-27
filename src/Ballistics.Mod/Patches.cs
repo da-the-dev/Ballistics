@@ -172,7 +172,7 @@ internal static class ImpactMarkerPatch
     public static void Postfix(ImpactMarkerManager __instance)
     {
         TurretController turret = __instance.turretController;
-        if (!GameState.Active || GameState.Mode != BallisticsMode.Full || turret == null || turret.turretBase == null)
+        if (!GameState.Active || turret == null || turret.turretBase == null)
         {
             return;
         }

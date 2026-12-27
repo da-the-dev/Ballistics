@@ -2,7 +2,7 @@ using Ballistics.Core;
 using MelonLoader;
 using MelonLoader.Preferences;
 
-[assembly: MelonInfo(typeof(Ballistics.Mod.BallisticsMelon), "Ballistics", "1.9.1", "Ballistics contributors")]
+[assembly: MelonInfo(typeof(Ballistics.Mod.BallisticsMelon), "Ballistics", "1.10.0", "Ballistics contributors")]
 // The names MelonLoader prints in Latest.log: developer first, then game.
 [assembly: MelonGame("Iron Nest", "Iron Nest Heavy Turret Simulator")]
 // The patches are applied by hand, after checking for a mod that patches the same methods.
@@ -15,7 +15,6 @@ public sealed class BallisticsMelon : MelonMod
 {
     private const string ConflictingAssembly = "IronNestBallistics";
 
-    private MelonPreferences_Entry<BallisticsMode>? _mode;
     private MelonPreferences_Entry<int>? _airEffect;
     private MelonPreferences_Entry<bool>? _realFlightTime;
     private MelonPreferences_Entry<double>? _latitude;
@@ -28,7 +27,6 @@ public sealed class BallisticsMelon : MelonMod
     private ReportUnit? _report;
     private string _cardMission = "";
     private OrdersPrinter? _orders;
-    private MelonPreferences_Entry<bool>? _story;
     private Conditions? _printedWeather;
     private bool _patched;
     private bool _isEnabled = true;
@@ -56,8 +54,6 @@ public sealed class BallisticsMelon : MelonMod
     public override void OnInitializeMelon()
     {
         MelonPreferences_Category category = MelonPreferences.CreateCategory("Ballistics");
-        _mode = category.CreateEntry(
-            "Mode", BallisticsMode.Arc, description: "Standard, Arc, or Full (adds wind and Earth rotation).");
         _airEffect = category.CreateEntry(
             "AirEffect",
             Shell.NormalAirEffect,
@@ -68,19 +64,13 @@ public sealed class BallisticsMelon : MelonMod
             false,
             description: "True gives physical flight times, about twice the game's. Mission timers were not made for them.");
         _latitude = category.CreateEntry(
-            "Latitude", 50.0, description: "Degrees north, for Earth rotation in Full mode.");
-        _story = category.CreateEntry(
-            "Story",
-            false,
-            description: "True makes you earn the artillery computer in the campaign, working by hand until then.");
+            "Latitude", 50.0, description: "Degrees north, for Earth rotation.");
         GameState.UsedInRun = category.CreateEntry("UsedSinceRunStart", false, is_hidden: true);
         GameState.StoryRepaired = category.CreateEntry("StoryComputerRepaired", false, is_hidden: true);
 
-        _mode.OnEntryValueChanged.Subscribe((_, _) => ApplySettings());
         _airEffect.OnEntryValueChanged.Subscribe((_, _) => ApplySettings());
         _realFlightTime.OnEntryValueChanged.Subscribe((_, _) => ApplySettings());
         _latitude.OnEntryValueChanged.Subscribe((_, _) => ApplySettings());
-        _story.OnEntryValueChanged.Subscribe((_, _) => ApplySettings());
     }
 
     // Runs after every mod has initialised, so the other ballistics mod is registered if it is installed.
@@ -105,7 +95,7 @@ public sealed class BallisticsMelon : MelonMod
         catch (Exception exception)
         {
             HarmonyInstance.UnpatchSelf();
-            LoggerInstance.Error($"Could not patch the game, so ballistics stay Standard. Did it update? {exception}");
+            LoggerInstance.Error($"Could not patch the game, so it plays as usual. Did it update? {exception}");
             return;
         }
 
@@ -123,7 +113,7 @@ public sealed class BallisticsMelon : MelonMod
 #if SELFTEST
         _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card, _guide, _station, _director, _report);
 #endif
-        LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Mode: {_mode!.Value}. Air effect: {GameState.AirEffect}.");
+        LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Air effect: {GameState.AirEffect}.");
     }
 
     public override void OnUpdate()
@@ -175,11 +165,10 @@ public sealed class BallisticsMelon : MelonMod
             return;
         }
 
-        GameState.Mode = _isEnabled ? _mode!.Value : BallisticsMode.Standard;
+        GameState.IsOn = _isEnabled;
         GameState.Solver.RealFlightTime = _realFlightTime!.Value;
         GameState.LatitudeDegrees = _latitude!.Value;
         GameState.AirEffect = _airEffect!.Value;
-        GameState.StoryEnabled = _story!.Value;
         GameState.Refresh(isUrgent: true);
         GameState.UpdateGunRanges();
         _notebook!.Refresh();

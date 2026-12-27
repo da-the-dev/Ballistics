@@ -8,9 +8,6 @@ public static class NotebookText
     private const int TableHeadingLines = 4;
     private static readonly int[] WindAngles = { 0, 30, 45, 60, 90, 120, 135, 150, 180 };
 
-    public const string StandardRule =
-        "THE STANDARD RULE\n\nBallistics are switched to\nStandard, so no table is needed.\n\nELEV = 12 x KM / CHARGE";
-
     private const string HowToAim = """
         FIRING TABLES
 
@@ -67,25 +64,23 @@ public static class NotebookText
         """;
 
     /// <summary>Whether the third and fourth pages of notes have anything on them. They explain the wind.</summary>
-    public static bool HasWindNotes(BallisticsMode mode, Conditions weather)
+    public static bool HasWindNotes(Conditions weather)
     {
         ArgumentNullException.ThrowIfNull(weather);
-        return mode == BallisticsMode.Full && !weather.IsCalm;
+        return !weather.IsCalm;
     }
 
     /// <summary>One of the four pages of notes.</summary>
     /// <param name="number">1 to 4.</param>
-    public static string Notes(int number, BallisticsMode mode, Conditions weather)
+    public static string Notes(int number, Conditions weather)
     {
         ArgumentNullException.ThrowIfNull(weather);
         if (number == 1)
         {
-            return mode == BallisticsMode.Standard
-                ? StandardRule
-                : string.Format(CultureInfo.InvariantCulture, Lines(HowToAim), WeatherReport.WindLine(weather));
+            return string.Format(CultureInfo.InvariantCulture, Lines(HowToAim), WeatherReport.WindLine(weather));
         }
 
-        if (!HasWindNotes(mode, weather))
+        if (!HasWindNotes(weather))
         {
             return number == 2 ? "NO WIND TO CORRECT FOR\n\nThe tables are right as they\nstand." : "";
         }
@@ -202,7 +197,7 @@ public static class NotebookText
     }
 
     /// <summary>A table with a fixed-width column for each number.</summary>
-    public static string Table(string shellId, int charge, IReadOnlyList<FiringTableRow> rows, bool withWind)
+    public static string Table(string shellId, int charge, IReadOnlyList<FiringTableRow> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
         CultureInfo culture = CultureInfo.InvariantCulture;
@@ -212,14 +207,13 @@ public static class NotebookText
         {
             $"{shellId}   CHARGE {charge}   TO {PowderCharge.Spec(charge).MaximumRangeKilometres.ToString("0", culture)} KM",
             "",
-            Line(gap, withWind, " KM", " ELEV", " TIME", " HEAD", "CROSS"),
-            Line(gap, withWind, "   ", "  DEG", "  SEC", "    M", "  DEG"),
+            Line(gap, " KM", " ELEV", " TIME", " HEAD", "CROSS"),
+            Line(gap, "   ", "  DEG", "  SEC", "    M", "  DEG"),
         };
         foreach (FiringTableRow row in rows)
         {
             lines.Add(Line(
                 gap,
-                withWind,
                 row.RangeKilometres.ToString("0", culture).PadLeft(3),
                 row.ElevationDegrees.ToString("0.00", culture).PadLeft(5),
                 row.TimeSeconds.ToString("0.0", culture).PadLeft(5),
@@ -230,8 +224,8 @@ public static class NotebookText
         return string.Join("\n", lines);
     }
 
-    private static string Line(string gap, bool withWind, params string[] cells)
+    private static string Line(string gap, params string[] cells)
     {
-        return string.Join(gap, withWind ? cells : cells.Take(3));
+        return string.Join(gap, cells);
     }
 }

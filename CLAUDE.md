@@ -9,7 +9,8 @@ the design is in [PLAN.md](PLAN.md).
 - One solver in Core answers every ballistics question. If two instruments disagree, that is a bug.
 - The IronNestBallistics mod patches the same methods. If it is loaded, stay off and say so in the log.
 - Write our own code. Comparing results with IronNestBallistics is fine; copying its code needs the author's permission.
-- No leaderboard scores in Arc or Full mode, and the mod is off in multiplayer.
+- There are no modes: wind, Earth rotation and the story are always on.
+- No leaderboard scores while the mod is on, and the mod is off in multiplayer.
 - `PowderCharge` and the flight-time scale come from the game's shell data and code. Recheck them after a game update.
 - Shell mass and drag in `ShellCatalog` are our estimates. The game has no such data.
 - The guns are 800 mm but `ShellCatalog` describes 203 mm shells. `Shell.WithAirEffect` turns one into the other.

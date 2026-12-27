@@ -13,15 +13,12 @@ and says so in the log.
 Set the shell and charge dials before you press Calculate, because shells differ. If the shell dial shows EMPTY, the
 computer assumes its own reference shell.
 
-| Mode | What changes |
-|---|---|
-| Standard | Nothing |
-| Arc (default) | Shells feel gravity and drag. The computer, card, stopwatch and map markers allow for it |
-| Full | Arc plus wind and Earth rotation. The card prints the bearing to lay the turret on |
+Shells feel gravity, drag, wind and the Earth's rotation. The computer, card, stopwatch and map markers allow for
+them, and the card prints the bearing to lay the turret on.
 
-The game has no weather, so in Full each mission has its own wind, the same every time you play it. High
+The game has no weather, so each mission has its own wind, the same every time you play it. High
 Command gives it in its first orders, and the notebook shows it too. A mission with a broken computer
-is always calm.
+is always calm. The campaign also makes you earn the artillery computer: see [Story](#story).
 
 A gunnery desk stands to the right of the artillery computer during missions. It holds the firing tables (a red book
 in a brass holder), a crank calculator and a gunnery guide.
@@ -78,7 +75,7 @@ dials when reading an elevation.
 ### Gunnery report
 
 In the Uncontested Front skirmish, a pedestal stands between the two printers, with a card slot and a red lever. It
-tells you where a shot's miss came from. It is there in Arc and Full.
+tells you where a shot's miss came from.
 
 1. Work a shot, print the card and fire.
 2. Once the shell has landed, drag the card into the slot, or leave the slot empty to use the card printed last.
@@ -113,7 +110,7 @@ computer is judged on what you dialled.
 
 ### Story
 
-With `Story` on, the campaign makes you earn the artillery computer. It goes by mission number, so replaying a mission
+The campaign makes you earn the artillery computer. The story goes by mission number, so replaying a mission
 shows that mission again. While the computer is under its blanket, a notice stapled to the blanket says why. In mission 1
 the computer's clipboard hangs below the notice and shows how to work by hand. After that it is put away until the
 computer is delivered.
@@ -126,19 +123,17 @@ computer is delivered.
 | 8 to 15 | Broken until you buy the repair card in requisitions, for 70 points |
 
 Replaying The Gorge breaks it again. The repair card is never written into the game's saves, but the points you pay for
-it are spent like any others. The story needs `Mode` set to Arc or Full.
+it are spent like any others.
 
-Arc and Full keep your scores off the leaderboards, and the mod does nothing in multiplayer.
+The mod keeps your scores off the leaderboards, and does nothing in multiplayer.
 
 The settings are in the `Ballistics` section of `UserData/MelonPreferences.cfg`, and ModLoader can edit them:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Mode` | Arc | Standard, Arc or Full |
 | `AirEffect` | 3 | How hard air and wind act on shells, from 1 to 5. 1 is a real 800 mm shell, which wind hardly moves. 5 is double the drag of 3 |
 | `RealFlightTime` | false | False keeps the game's flight time at each charge's maximum range. True is about twice as long at long range, and missions weren't timed for it |
 | `Latitude` | 50 | Degrees north, for Earth rotation |
-| `Story` | false | True makes you earn the artillery computer in the campaign. See Story above |
 
 ## Setup
 

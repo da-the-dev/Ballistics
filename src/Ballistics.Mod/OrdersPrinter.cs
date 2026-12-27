@@ -115,10 +115,7 @@ internal sealed class OrdersPrinter
             news.AddRange(GameState.CurrentStory.Orders);
         }
 
-        if (GameState.Mode == BallisticsMode.Full)
-        {
-            news.Add(WeatherReport.WindLine(GameState.Conditions));
-        }
+        news.Add(WeatherReport.WindLine(GameState.Conditions));
 
         news.RemoveAll(_reported.Contains);
         return news;

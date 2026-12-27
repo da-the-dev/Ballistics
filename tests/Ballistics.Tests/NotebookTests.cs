@@ -51,9 +51,9 @@ public class NotebookTests
     {
         Conditions still = new(8, 175, 50, false);
 
-        Assert.Contains("CORRECTING THE SHOT", NotebookText.Notes(4, BallisticsMode.Full, still), StringComparison.Ordinal);
-        Assert.DoesNotContain("Earth", NotebookText.Notes(4, BallisticsMode.Full, still), StringComparison.Ordinal);
-        Assert.Contains("Earth", NotebookText.Notes(4, BallisticsMode.Full, Windy), StringComparison.Ordinal);
+        Assert.Contains("CORRECTING THE SHOT", NotebookText.Notes(4, still), StringComparison.Ordinal);
+        Assert.DoesNotContain("Earth", NotebookText.Notes(4, still), StringComparison.Ordinal);
+        Assert.Contains("Earth", NotebookText.Notes(4, Windy), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class NotebookTests
     public void Tables_fit_the_page(int charge)
     {
         IReadOnlyList<FiringTableRow> rows = FiringTable.Build(Shared, ShellCatalog.Reference, PowderCharge.Spec(charge));
-        string page = NotebookText.Table("HE", charge, rows, withWind: true);
+        string page = NotebookText.Table("HE", charge, rows);
         string[] lines = page.Split('\n');
 
         Assert.Equal(rows.Count + 4, lines.Length);
@@ -128,16 +128,14 @@ public class NotebookTests
         Assert.DoesNotContain("-", page, StringComparison.Ordinal);
         Assert.True(NotebookLayout.LinePitch(page) * lines.Length < NotebookLayout.PageHeight);
         Assert.True(NotebookLayout.LetterSize(page) < NotebookLayout.LinePitch(page));
-        Assert.DoesNotContain("CROSS", NotebookText.Table("HE", charge, rows, withWind: false), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Notes_follow_the_mode_and_the_wind()
+    public void Notes_follow_the_wind()
     {
-        Assert.Contains("8 M/S FROM 175", NotebookText.Notes(1, BallisticsMode.Full, Windy), StringComparison.Ordinal);
-        Assert.Contains("0.1 deg left", NotebookText.Notes(4, BallisticsMode.Full, Windy), StringComparison.Ordinal);
-        Assert.StartsWith("NO WIND", NotebookText.Notes(2, BallisticsMode.Arc, Conditions.Calm), StringComparison.Ordinal);
-        Assert.Contains("12 x KM", NotebookText.Notes(1, BallisticsMode.Standard, Conditions.Calm), StringComparison.Ordinal);
+        Assert.Contains("8 M/S FROM 175", NotebookText.Notes(1, Windy), StringComparison.Ordinal);
+        Assert.Contains("0.1 deg left", NotebookText.Notes(4, Windy), StringComparison.Ordinal);
+        Assert.StartsWith("NO WIND", NotebookText.Notes(2, Conditions.Calm), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -147,7 +145,7 @@ public class NotebookTests
     [InlineData("180", "-0.8", "0.0")]
     public void The_wind_table_does_the_trigonometry(string angle, string head, string cross)
     {
-        string page = NotebookText.Notes(3, BallisticsMode.Full, Windy);
+        string page = NotebookText.Notes(3, Windy);
         string[] row = page.Split('\n')
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Single(cells => cells.Length == 3 && cells[0] == angle);
@@ -162,7 +160,7 @@ public class NotebookTests
     [InlineData(4)]
     public void Notes_fit_the_page_in_large_print(int number)
     {
-        string page = NotebookText.Notes(number, BallisticsMode.Full, Windy);
+        string page = NotebookText.Notes(number, Windy);
 
         Assert.True(NotebookLayout.LinePitch(page) * page.Split('\n').Length < NotebookLayout.PageHeight);
         Assert.True(NotebookLayout.LetterSize(page) > 0.008);
@@ -209,7 +207,7 @@ public class NotebookTests
     public void A_copied_row_says_what_it_belongs_to()
     {
         IReadOnlyList<FiringTableRow> rows = FiringTable.Build(Shared, ShellCatalog.Reference, PowderCharge.Spec(3));
-        string text = NotebookText.Table("HE", 3, rows, withWind: true);
+        string text = NotebookText.Table("HE", 3, rows);
         int line = NotebookLayout.LineAt(text, NotebookLayout.LineY(text, 15));
         NotebookPage page = new("HE", 3);
 
@@ -217,16 +215,13 @@ public class NotebookTests
         Assert.Equal("HE charge 3: 11 km = 18.70°, head 89 m, cross 0.22°", NotebookText.Copy(page, text, line, line));
         Assert.Equal(2, NotebookText.Copy(page, text, line, line + 1).Split('\n').Length);
         Assert.Equal("", NotebookText.Copy(page, text, 0, 3));
-        Assert.Equal(
-            "HE charge 3: 11 km = 18.70°",
-            NotebookText.Copy(page, NotebookText.Table("HE", 3, rows, withWind: false), line, line));
     }
 
     [Fact]
     public void Only_lines_that_copy_something_are_marked()
     {
         IReadOnlyList<FiringTableRow> rows = FiringTable.Build(Shared, ShellCatalog.Reference, PowderCharge.Spec(3));
-        string text = NotebookText.Table("HE", 3, rows, withWind: true);
+        string text = NotebookText.Table("HE", 3, rows);
         NotebookPage page = new("HE", 3);
         int row = NotebookLayout.LineUnder(text, NotebookLayout.LineY(text, 14));
 

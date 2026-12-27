@@ -23,7 +23,8 @@ internal static class GameState
 
     public static Solver Solver { get; } = new();
 
-    public static BallisticsMode Mode { get; set; } = BallisticsMode.Standard;
+    /// <summary>False while the mod is switched off, or kept off by the other ballistics mod.</summary>
+    public static bool IsOn { get; set; }
 
     public static double LatitudeDegrees { get; set; }
 
@@ -36,11 +37,8 @@ internal static class GameState
     /// <summary>True in the Uncontested Front skirmish, where practice has its own report.</summary>
     public static bool IsSandbox { get; private set; }
 
-    /// <summary>What the story does in this mission. Null when it is off or the mission isn't part of it.</summary>
+    /// <summary>What the story does in this mission. Null when the mission isn't part of it.</summary>
     public static StoryMission? CurrentStory { get; private set; }
-
-    /// <summary>The mod's Story setting.</summary>
-    public static bool StoryEnabled { get; set; }
 
     /// <summary>Saved: the player has paid for the computer's repair since it was last wrecked.</summary>
     public static MelonPreferences_Entry<bool>? StoryRepaired { get; set; }
@@ -58,7 +56,7 @@ internal static class GameState
     public static bool ShellInFlight => Time.time < LandsAt;
 
     /// <summary>True when the patches should change anything.</summary>
-    public static bool Active => Mode != BallisticsMode.Standard && !InMultiplayer;
+    public static bool Active => IsOn && !InMultiplayer;
 
     public static bool InMultiplayer
     {
@@ -70,15 +68,22 @@ internal static class GameState
     }
 
     /// <summary>
-    /// The weather for this mission, calm unless the mode is Full. Outside the story, a mission with a broken computer
-    /// is calm too.
+    /// The weather for this mission. The story says which of its missions are calm, and outside the story a mission with
+    /// a broken computer is calm too.
     /// </summary>
     public static Conditions Conditions
     {
         get
         {
             // Solving a windy shot by hand is too much to ask, so a broken computer gets a calm day.
-            if (Mode != BallisticsMode.Full || (CurrentStory?.IsCalm ?? _computerBroken))
+#if SELFTEST
+            if (CalmForTest)
+            {
+                return Conditions.Calm;
+            }
+
+#endif
+            if (CurrentStory?.IsCalm ?? _computerBroken)
             {
                 return Conditions.Calm;
             }
@@ -96,6 +101,9 @@ internal static class GameState
 
     /// <summary>Stands in for a mission of the campaign, by its number.</summary>
     public static int StoryNumberForTest { get; set; }
+
+    /// <summary>Stills the wind for checks of the arc alone.</summary>
+    public static bool CalmForTest { get; set; }
 
     public static void UseGuns(GunController[] guns) => _guns = guns;
 
@@ -154,7 +162,7 @@ internal static class GameState
             StoryRepaired.Value = false;
         }
 
-        StoryMission? story = StoryEnabled && Active
+        StoryMission? story = Active
             ? Story.For(operation, number, StoryRepaired is { Value: true })
             : null;
         MissionSaveManager saves = UnityEngine.Object.FindFirstObjectByType<MissionSaveManager>();

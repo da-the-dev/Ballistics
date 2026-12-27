@@ -328,7 +328,7 @@ internal sealed class NotebookItem : DeskItem
     /// <summary>A clicked row of a table goes on the card too.</summary>
     public void WriteOnCard(NotebookPage page, int line)
     {
-        if (page.ShellId == null || GameState.Mode == BallisticsMode.Standard)
+        if (page.ShellId == null)
         {
             return;
         }
@@ -381,7 +381,7 @@ internal sealed class NotebookItem : DeskItem
         }
     }
 
-    private static bool HasWindNotes => NotebookText.HasWindNotes(GameState.Mode, GameState.Conditions);
+    private static bool HasWindNotes => NotebookText.HasWindNotes(GameState.Conditions);
 
     private void StartTurn(int to, bool isDragged)
     {
@@ -509,15 +509,10 @@ internal sealed class NotebookItem : DeskItem
     {
         if (page.ShellId == null)
         {
-            return NotebookText.Notes(page.Number, GameState.Mode, GameState.Conditions);
-        }
-
-        if (GameState.Mode == BallisticsMode.Standard)
-        {
-            return NotebookText.StandardRule;
+            return NotebookText.Notes(page.Number, GameState.Conditions);
         }
 
         IReadOnlyList<FiringTableRow> rows = FiringTablePages.Page(page.ShellId, page.Number);
-        return NotebookText.Table(page.ShellId, page.Number, rows, GameState.Mode == BallisticsMode.Full);
+        return NotebookText.Table(page.ShellId, page.Number, rows);
     }
 }

@@ -172,7 +172,7 @@ internal sealed class SelfTestRunner
 
     private void PickUp()
     {
-        GameState.Mode = BallisticsMode.Full;
+        GameState.IsOn = true;
         _notebook.PickUp();
     }
 
@@ -181,7 +181,7 @@ internal sealed class SelfTestRunner
     {
         // The left page holds HE charge 3, and its seventh line is a row of the table.
         IReadOnlyList<FiringTableRow> rows = FiringTablePages.Page("HE", 3);
-        string text = NotebookText.Table("HE", 3, rows, withWind: true);
+        string text = NotebookText.Table("HE", 3, rows);
         float left = (float)(-NotebookLayout.PageWidth / 2);
         Vector2 onRow = new(left, (float)NotebookLayout.LineY(text, 6));
         Vector2 onHeading = new(left, (float)NotebookLayout.LineY(text, 2));
@@ -252,7 +252,7 @@ internal sealed class SelfTestRunner
     // A click on the 10 km row of the AP charge 3 page writes it on the card.
     private void FillCardFromBook()
     {
-        GameState.Mode = BallisticsMode.Full;
+        GameState.IsOn = true;
         _card.Clear();
         _notebook.WriteOnCard(new NotebookPage("AP", 3), 4 + 10);
         _log.Msg($"SELFTEST info: card {_card.ShellText} {_card.ChargeText}, {_card.RowLabel} {_card.RowText}, gap {_card.GapText}.");
@@ -647,7 +647,7 @@ internal sealed class SelfTestRunner
 
     private void Run()
     {
-        BallisticsMode before = GameState.Mode;
+        bool wasOn = GameState.IsOn;
         try
         {
             CheckPatches();
@@ -659,7 +659,8 @@ internal sealed class SelfTestRunner
             _log.Error($"SELFTEST threw: {exception}");
         }
 
-        GameState.Mode = before;
+        GameState.IsOn = wasOn;
+        GameState.CalmForTest = false;
     }
 
     private void CheckPatches()
@@ -700,12 +701,13 @@ internal sealed class SelfTestRunner
         Equal("Charge 3 game speed", spec.GameSpeedKilometresPerSecond, PowderCharge.Spec(Charge).GameSpeedKilometresPerSecond);
         GameState.UseGuns([gun]);
 
-        GameState.Mode = BallisticsMode.Standard;
-        Equal("Standard range is the straight line", gun.MapElevationToRange(Elevation), 7.5);
+        GameState.IsOn = false;
+        Equal("Off, the range is the straight line", gun.MapElevationToRange(Elevation), 7.5);
         gun.NotifyPredictedImpactTime();
-        Equal("Standard flight time", gun.PredictedImpactTime, 7.5 / spec.GameSpeedKilometresPerSecond);
+        Equal("Off, the flight time is the game's", gun.PredictedImpactTime, 7.5 / spec.GameSpeedKilometresPerSecond);
 
-        GameState.Mode = BallisticsMode.Arc;
+        GameState.IsOn = true;
+        GameState.CalmForTest = true;
         Impact arc = GameState.Solver.Fly(shell, spec, Elevation, 0, Conditions.Calm);
         Equal("Arc range comes from the solver", gun.MapElevationToRange(Elevation), arc.RangeKilometres);
         // NotifyPredictedImpactTime calls the two patched methods from native code.
@@ -717,7 +719,8 @@ internal sealed class SelfTestRunner
         Equal("SetDesiredRange uses the arc", gun.DesiredElevationAngle, solution.ElevationDegrees);
 
         CheckComputer(root, blueprint, solution);
-        CheckFull(root, gun, shell, spec);
+        GameState.CalmForTest = false;
+        CheckWind(root, gun, shell, spec);
 
         _melon.ModEnabled = false;
         Equal("Turned off, the range is the straight line again", gun.MapElevationToRange(Elevation), 7.5);
@@ -741,17 +744,17 @@ internal sealed class SelfTestRunner
         Equal("The computer gives the arc elevation", computer.lastValidElevation, solution.ElevationDegrees);
         Equal("The computer's limits are put back", computer.maxElevation - computer.minElevation, 60);
 
-        GameState.Mode = BallisticsMode.Standard;
+        GameState.IsOn = false;
         computer.OnCalculateButtonPressed();
-        Equal("Standard computer is the straight line", computer.lastValidElevation, 12.0 * Range / Charge);
+        GameState.IsOn = true;
+        Equal("Off, the computer is the straight line", computer.lastValidElevation, 12.0 * Range / Charge);
     }
 
-    private void CheckFull(GameObject root, GunController gun, Shell shell, ChargeSpec spec)
+    private void CheckWind(GameObject root, GunController gun, Shell shell, ChargeSpec spec)
     {
-        GameState.Mode = BallisticsMode.Full;
         Conditions weather = GameState.Conditions;
         Impact windy = GameState.Solver.Fly(shell, spec, Elevation, 0, weather);
-        Equal("Full range allows for the weather", gun.MapElevationToRange(Elevation), windy.RangeKilometres);
+        Equal("The range allows for the weather", gun.MapElevationToRange(Elevation), windy.RangeKilometres);
     }
 
     private static DialInteractable Dial(string name, float value)
