@@ -122,6 +122,30 @@ public class MeshFileTests
         }
     }
 
+    // The cloth has one side only, so wound backwards it can't be seen from the room. The player stands towards +x.
+    [Theory]
+    [InlineData("Blanket")]
+    [InlineData("BlanketHand")]
+    public void The_blanket_shows_its_outer_side(string part)
+    {
+        MeshPart cloth = Models.Parts.Single(mesh => mesh.Model == "blanket" && mesh.Part == part);
+        float front = cloth.Positions.Max(point => point.X);
+        float top = cloth.Positions.Max(point => point.Y);
+
+        for (int index = 0; index < cloth.Positions.Length; index++)
+        {
+            if (cloth.Positions[index].X > front - 0.02f)
+            {
+                Assert.True(cloth.Normals[index].X > 0, $"front, point {index}");
+            }
+
+            if (cloth.Positions[index].Y > top - 0.01f)
+            {
+                Assert.True(cloth.Normals[index].Y > 0, $"top, point {index}");
+            }
+        }
+    }
+
     [Fact]
     public void The_housing_is_as_wide_as_the_calculator_it_is_clicked_as()
     {

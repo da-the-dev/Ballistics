@@ -290,6 +290,8 @@ internal abstract class DeskItem
 
         GameObject item = UnityEngine.Object.Instantiate(manual.gameObject, manual.transform.parent, false);
         item.name = Name;
+        // Story mode may have put the manual away, and a copy of it starts out the same.
+        item.SetActive(true);
         item.transform.localPosition = RestingPlace;
         item.transform.localRotation = ManualHomeRotation ?? manual.transform.localRotation;
         item.transform.localScale = Vector3.one * RestingSize;

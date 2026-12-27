@@ -78,8 +78,9 @@ dials when reading an elevation.
 ### Story
 
 With `Story` on, the campaign makes you earn the artillery computer. It goes by mission number, so replaying a mission
-shows that mission again. While the computer is under its blanket, a notice on the blanket says why, and the computer's
-clipboard hangs beside it. In mission 1 the clipboard shows how to work by hand.
+shows that mission again. While the computer is under its blanket, a notice stapled to the blanket says why. In mission 1
+the computer's clipboard hangs below the notice and shows how to work by hand. After that it is put away until the
+computer is delivered.
 
 | Mission | Artillery computer |
 |---|---|

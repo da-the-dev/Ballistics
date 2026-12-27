@@ -23,7 +23,12 @@ internal sealed class StoryDirector
     // The first missions' scene lays a sheet of its own over the top of the computer, which would poke through ours.
     private const string GameSheet = "windage tarp";
 
+    // The blanket's two cloths. The second is pressed flat where the clipboard hangs.
+    private const string Cloth = "Blanket";
+    private const string ClothForClipboard = "BlanketHand";
+
     private static readonly Color Ink = new(0.09f, 0.07f, 0.05f);
+    private static readonly Color StapleSteel = new(0.16f, 0.16f, 0.15f);
     private static readonly Color Red = new(0.55f, 0.17f, 0.13f);
     // Red lettering on the paper is lost in the bunker's red light.
     private static readonly Color DarkRed = new(0.24f, 0.05f, 0.04f);
@@ -35,6 +40,7 @@ internal sealed class StoryDirector
     private readonly List<Renderer> _hiddenSheets = new();
     private GameObject? _blanket;
     private Hung? _hung;
+    private GameObject? _putAway;
     private GameObject? _wreckage;
     private bool _isStationOff;
 
@@ -53,16 +59,19 @@ internal sealed class StoryDirector
         }
 
         ComputerState state = story?.Computer ?? ComputerState.Working;
-        ShowBlanket(computer.transform, state == ComputerState.Covered);
-        ShowGameSheet(state != ComputerState.Covered);
-        HangClipboard(state == ComputerState.Covered);
+        bool isCovered = state == ComputerState.Covered;
+        bool teachesByHand = story is { TeachesTheHandMethod: true };
+        ShowBlanket(computer.transform, isCovered, teachesByHand);
+        ShowGameSheet(!isCovered);
+        // The computer's clipboard is only of use under the blanket while it carries the sheet on working by hand.
+        PlaceClipboard(isCovered && teachesByHand, isCovered && !teachesByHand);
         ShowWreckage(computer.transform, state == ComputerState.Broken);
-        SwitchStation(computer.transform, state != ComputerState.Covered);
-        ShowHandSheet(story is { TeachesTheHandMethod: true });
+        SwitchStation(computer.transform, !isCovered);
+        ShowHandSheet(teachesByHand);
         RepairCard.Update(story is { OffersRepair: true });
     }
 
-    private void ShowBlanket(Transform computer, bool isShown)
+    private void ShowBlanket(Transform computer, bool isShown, bool isForClipboard)
     {
         if (!isShown)
         {
@@ -79,6 +88,21 @@ internal sealed class StoryDirector
         {
             _blanket = BuildBlanket(computer);
         }
+
+        if (_blanket != null)
+        {
+            ShowCloth(_blanket.transform, Cloth, !isForClipboard);
+            ShowCloth(_blanket.transform, ClothForClipboard, isForClipboard);
+        }
+    }
+
+    private static void ShowCloth(Transform blanket, string part, bool isShown)
+    {
+        Transform cloth = blanket.Find($"{part} cloth");
+        if (cloth != null)
+        {
+            cloth.gameObject.SetActive(isShown);
+        }
     }
 
     private static GameObject? BuildBlanket(Transform computer)
@@ -91,7 +115,8 @@ internal sealed class StoryDirector
 
         GameObject blanket = Shapes.Child("Balistics blanket", computer).gameObject;
         blanket.transform.rotation = Quaternion.identity;
-        BunkerModels.Add("blanket", "Blanket", blanket.transform, shapes);
+        BunkerModels.Add("blanket", Cloth, blanket.transform, shapes);
+        BunkerModels.Add("blanket", ClothForClipboard, blanket.transform, shapes);
         Texture2D? padlock = FindPicture(PadlockCursor);
         foreach (MeshFilter cloth in blanket.GetComponentsInChildren<MeshFilter>())
         {
@@ -152,6 +177,31 @@ internal sealed class StoryDirector
             renderer.enabled = false;
             _hiddenSheets.Add(renderer);
         }
+    }
+
+    private void PlaceClipboard(bool isOnBlanket, bool isPutAway)
+    {
+        // Back before it is moved, and away only once it is home again.
+        if (!isPutAway && _putAway != null)
+        {
+            _putAway.SetActive(true);
+            _putAway = null;
+        }
+
+        HangClipboard(isOnBlanket);
+        if (!isPutAway || _putAway != null || _hung != null)
+        {
+            return;
+        }
+
+        PickUpZoomTarget? manual = DeskItem.FindManual();
+        if (manual == null || manual.IsHeld || manual.IsMoving || !manual.gameObject.activeSelf)
+        {
+            return;
+        }
+
+        _putAway = manual.gameObject;
+        _putAway.SetActive(false);
     }
 
     // The computer's clipboard would be under the blanket, so it hangs on the front of it meanwhile.
@@ -226,6 +276,16 @@ internal sealed class StoryDirector
         Write(notice, shapes, "Lay all guns by hand until", Ink, -0.030f, 0.017f);
         Write(notice, shapes, "the fitters release it.", Ink, -0.060f, 0.017f);
         Write(notice, shapes, "High Command, Engineers", DarkRed, -0.105f, 0.015f);
+
+        // A staple across each corner, each a little askew as if driven in by hand.
+        foreach ((float across, float up, float tilt) in new[] { (-1f, 1f, 40f), (1f, 1f, -36f), (-1f, -1f, -43f), (1f, -1f, 38f) })
+        {
+            Transform staple = Shapes.Child("Staple", notice);
+            staple.localPosition = new Vector3(across * 0.186f, up * 0.113f, -0.003f);
+            staple.localRotation = Quaternion.Euler(0, 0, tilt);
+            shapes.Box("Wire", staple, shapes.Paint(StapleSteel, 0.85f, 0.65f),
+                new Vector3(-0.021f, -0.004f, -0.0025f), new Vector3(0.021f, 0.004f, 0.0025f));
+        }
     }
 
     private static void Write(Transform notice, Shapes shapes, string words, Color color, float height, float size)

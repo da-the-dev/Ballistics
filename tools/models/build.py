@@ -14,7 +14,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-from blanket import ROWS
+from blanket import CLIPBOARD, FACES, POINTS, PRESSED, SIGN
 
 # From CalculatorLayout.
 PITCH = 0.0265
@@ -595,20 +595,16 @@ def in_computer(x, y, z):
 
 
 def blanket():
-    """What covers the computer until it is delivered."""
+    """What covers the computer until it is delivered. The second cloth is the first pressed flat where the first mission
+    hangs the computer's clipboard."""
     m = Model("blanket")
-    rows, columns = len(ROWS), len(ROWS[0])
-    front = [in_computer(*point) for row in ROWS for point in row]
-    faces = []
-    for i in range(rows - 1):
-        for j in range(columns - 1):
-            a = i * columns + j
-            faces.append((a, a + 1, a + columns + 1, a + columns))
-    m.sheet("Blanket", "cloth", front, faces)
+    pressed = [PRESSED.get(index, point) for index, point in enumerate(POINTS)]
+    for part, points in (("Blanket", POINTS), ("BlanketHand", pressed)):
+        m.sheet(part, "cloth", [in_computer(*point) for point in points], FACES)
 
     # What hangs on it: where each one's middle goes, the way it faces and the way up on it.
-    m.marker("notice", in_computer(-3.316, -0.243, -16.771), (0.877, 0.477, -0.064), (-0.478, 0.878, 0))
-    m.marker("clipboard", in_computer(-3.267, -0.285, -17.299), (0.888, 0.453, 0.080), (-0.454, 0.891, 0))
+    for prop, (position, main, side) in (("notice", SIGN), ("clipboard", CLIPBOARD)):
+        m.marker(prop, in_computer(*position), main, side)
     return m
 
 

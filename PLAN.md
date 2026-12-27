@@ -105,6 +105,9 @@ adds wind, and mission 3 the Earth's rotation. It arrives for mission 4, the fir
 timer. The game breaks it in The Gorge, and from mission 8 it stays broken until a repair card is bought for 70
 requisition points.
 
+The blanket's shape is worked out from the computer's own outline, not simulated, so that it follows the box and the
+console under it. A second copy of the cloth is pressed flat for the mission that hangs the clipboard on it.
+
 The story puts its own things on the computer and copies the game's smoke and sparks, so the game never counts the
 computer as broken or saves it so. The repair card is a copy of a game punchcard that the mod redeems itself and keeps
 out of what is saved.
