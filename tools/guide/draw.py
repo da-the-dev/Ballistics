@@ -2,7 +2,7 @@
 Draws the four sheets of the gunnery guide, and the sheet the story puts on the artillery computer's clipboard,
 from scratch, in the style of the game's manuals.
 
-    uv run --with pillow python tools/guide/draw.py src/Balistics.Mod/Guide
+    uv run --with pillow python tools/guide/draw.py src/Ballistics.Mod/Guide
 
 The paper in the game is 0.707 times as wide as it is high. The drawing is laid out 1024 units wide in the middle of
 it, and the heading rules run out into the margins. The whole drawing sits a little low, because the clipboard's clip

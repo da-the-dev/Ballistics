@@ -1,4 +1,4 @@
-# Balistics
+# Ballistics
 
 The rules shared by all Iron Nest mods are in `../CLAUDE.md`. Setup and commands are in [README.md](README.md), and
 the design is in [PLAN.md](PLAN.md).
@@ -42,4 +42,3 @@ the design is in [PLAN.md](PLAN.md).
 - The story must not set the game's broken computer or put its card where a save records it (`RepairCard`,
   `Patches.cs`). A test copy shares saves with the real game, so tests that could save patch saving out.
 - Test patches with the self-test in [README.md](README.md), on a copy of the game folder.
-- The folder is spelled "Balistics". Keep that spelling until the owner decides otherwise.

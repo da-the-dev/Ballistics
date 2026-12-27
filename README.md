@@ -1,4 +1,4 @@
-# Balistics
+# Ballistics
 
 A MelonLoader mod for IRON NEST: Heavy Turret Simulator that makes shells fly a real arc. The artillery computer gives
 the corrected settings. When it is broken, or you want to do without it, you can work a shot out by hand with the firing
@@ -7,7 +7,7 @@ tables and a crank calculator.
 
 ## Playing
 
-Turn IronNestBallistics off first. It changes the same parts of the game, so Balistics stays off while it is loaded
+Turn IronNestBallistics off first. It changes the same parts of the game, so Ballistics stays off while it is loaded
 and says so in the log.
 
 Set the shell and charge dials before you press Calculate, because shells differ. If the shell dial shows EMPTY, the
@@ -37,7 +37,7 @@ in a brass holder), a crank calculator and a gunnery guide.
 
 It opens at the page you left it on. The NOTES tab explains how to use the numbers and correct
 for the wind by hand. Every page is also written to
-`UserData/Balistics/firing-tables.txt` in the game folder, for printing. Interpolating between two rows lands within
+`UserData/Ballistics/firing-tables.txt` in the game folder, for printing. Interpolating between two rows lands within
 0.25 km.
 
 ### Working by hand
@@ -130,7 +130,7 @@ it are spent like any others. The story needs `Mode` set to Arc or Full.
 
 Arc and Full keep your scores off the leaderboards, and the mod does nothing in multiplayer.
 
-The settings are in the `Balistics` section of `UserData/MelonPreferences.cfg`, and ModLoader can edit them:
+The settings are in the `Ballistics` section of `UserData/MelonPreferences.cfg`, and ModLoader can edit them:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -154,7 +154,7 @@ The settings are in the `Balistics` section of `UserData/MelonPreferences.cfg`, 
 dotnet format --verify-no-changes    # style check; drop the flag to fix the files
 dotnet build                         # compile, type checks and analyzers
 dotnet test                          # unit tests
-dotnet build src/Balistics.Mod -t:Deploy # build and copy the mod into the game
+dotnet build src/Ballistics.Mod -t:Deploy # build and copy the mod into the game
 ```
 
 For a coverage report in `coverage/index.html`:
@@ -173,30 +173,30 @@ read it.
 /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/export.py
 ```
 
-The tests cover `Balistics.Core` and run without the game. To check that the mod loads, deploy it, start the
+The tests cover `Ballistics.Core` and run without the game. To check that the mod loads, deploy it, start the
 game and look for its startup line in `<GameDir>/MelonLoader/Latest.log`.
 
 ## Tests inside the game
 
-`Balistics.Mod` also has a self-test that checks the patches from the main menu and then quits. It doesn't load a
+`Ballistics.Mod` also has a self-test that checks the patches from the main menu and then quits. It doesn't load a
 mission or write a save. The copy shares its saves with the real install, so the story checks switch saving off, and the
 report checks, which fire a real gun, run after them. Run it on a copy of the game, so the real install stays as it is. In zsh:
 
 ```bash
 bottle="$HOME/Library/Application Support/CrossOver/Bottles/Steam x64/drive_c"
 game="$bottle/Program Files (x86)/Steam/steamapps/common/Iron Nest Heavy Turret Simulator"
-copy="$bottle/BalisticsTest"                  # must not exist yet
+copy="$bottle/BallisticsTest"                  # must not exist yet
 cp -Rc "$game" "$copy"                        # an APFS clone, which takes almost no space
 rm -f "$copy/Mods/IronNestBallistics.dll"
 [ -f "$copy/version.dll.off" ] && mv "$copy/version.dll.off" "$copy/version.dll"
 printf 2950790 > "$copy/steam_appid.txt"      # stops Steam from starting the real install instead
-dotnet build src/Balistics.Mod -t:Deploy -p:SelfTest=true -p:GameDir="$copy"
+dotnet build src/Ballistics.Mod -t:Deploy -p:SelfTest=true -p:GameDir="$copy"
 "/Applications/CrossOver Preview.app/Contents/SharedSupport/CrossOver/bin/wine" --bottle "Steam x64" \
-    'C:\BalisticsTest\Iron Nest Heavy Turret Simulator.exe'
+    'C:\BallisticsTest\Iron Nest Heavy Turret Simulator.exe'
 ```
 
 Keep Steam running and the game closed. When it has quit, look for `SELFTEST` lines in the copy's
-`MelonLoader/Latest.log` and for the `selftest-*.png` screenshots in `UserData/Balistics`. Delete the copy
+`MelonLoader/Latest.log` and for the `selftest-*.png` screenshots in `UserData/Ballistics`. Delete the copy
 afterwards.
 
 `SelfTest=true dotnet format --verify-no-changes` includes the self-test in the style check.
@@ -205,9 +205,9 @@ afterwards.
 
 | Folder | Contents |
 |---|---|
-| `src/Balistics.Core` | Logic with no Unity or game types |
-| `src/Balistics.Mod` | Entry point, Harmony patches and Unity calls |
-| `src/Balistics.Mod/SelfTest` | Tests that run inside the game. Left out of normal builds |
-| `tests/Balistics.Tests` | xUnit tests for Core |
+| `src/Ballistics.Core` | Logic with no Unity or game types |
+| `src/Ballistics.Mod` | Entry point, Harmony patches and Unity calls |
+| `src/Ballistics.Mod/SelfTest` | Tests that run inside the game. Left out of normal builds |
+| `tests/Ballistics.Tests` | xUnit tests for Core |
 | `tools/models` | The Blender script for the desk and calculator, and its exporter |
 | `tools/guide` | Draws the gunnery guide's sheets |

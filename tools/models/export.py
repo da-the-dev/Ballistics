@@ -3,7 +3,7 @@ Writes the models of build.py to the file the mod embeds. Run it after changing 
 
     /Applications/Blender.app/Contents/MacOS/Blender -b -P tools/models/export.py
 
-Balistics.Core.MeshFile reads the file. The numbers are little-endian, and a text is its length in one byte followed
+Ballistics.Core.MeshFile reads the file. The numbers are little-endian, and a text is its length in one byte followed
 by UTF-8.
 """
 import os
@@ -17,7 +17,7 @@ FOLDER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, FOLDER)
 import build
 
-OUT = os.path.join(FOLDER, "..", "..", "src", "Balistics.Mod", "Models", "bunker.bin")
+OUT = os.path.join(FOLDER, "..", "..", "src", "Ballistics.Mod", "Models", "bunker.bin")
 VERSION = 1
 
 

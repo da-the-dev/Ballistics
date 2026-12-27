@@ -1,4 +1,4 @@
-# Balistics: implementation plan
+# Ballistics: implementation plan
 
 Curved shell trajectories, with the corrections built into the game's own
 artillery computer, and a fair manual method for when that computer is broken.
@@ -193,4 +193,3 @@ The self-test can't reach these without writing campaign progress:
 1. The broken computer is in The Gorge, the seventh campaign mission. It is the one to play for M4.
 2. Full uses real Earth rotation, about 100 m at 30 km, with wind as the
    correction that matters. Should rotation be exaggerated?
-3. Is the folder spelling "Balistics" intended? The English spelling is "Ballistics".

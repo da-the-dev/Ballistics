@@ -1,0 +1,657 @@
+using Ballistics.Core;
+using Il2Cpp;
+using Il2CppFMODUnity;
+using Il2CppTMPro;
+using MelonLoader;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ballistics.Mod;
+
+/// <summary>
+/// The crank calculator on its shelf by the artillery computer, with the card it fills in. Levers and the carriage
+/// key are dragged, the crank is clicked, with Shift to go back, and a click on the result prints the card.
+/// </summary>
+internal sealed class CalculatorItem : DeskItem
+{
+    // How fast things move on screen, per second.
+    private const float LeverDigitsPerSecond = 45;
+    private const float DialDigitsPerSecond = 24;
+    private const float TurnsPerSecond = 2.2f;
+    private const float CarriagePlacesPerSecond = 6;
+    private const float HeldTilt = -32;
+    private const float TiltDegreesPerSecond = 60;
+    private const float CardSize = 0.75f;
+    // A press that moves less than this many pixels, on a 1964 pixel high screen, is a click.
+    private const float ClickPixels = 14;
+    private static readonly string[] NoteTags = { "MainNotes", "MarkerNotes" };
+
+    private readonly HandCard _card;
+    private readonly CrankMachine _machine = new();
+    private readonly float[] _shownLevers = new float[CrankMachine.LeverCount];
+    private readonly float[] _shownResult = new float[CrankMachine.ResultDigits];
+    private readonly float[] _resultGoal = new float[CrankMachine.ResultDigits];
+    private readonly float[] _shownTurns = new float[CrankMachine.TurnDigits];
+    private readonly float[] _turnsGoal = new float[CrankMachine.TurnDigits];
+    private readonly float[] _wings = new float[2];
+    private readonly float[] _wingGoals = new float[2];
+    private CalculatorModel? _model;
+    private CardModel? _cardModel;
+    private StudioEventEmitter? _clunk;
+    private StudioEventEmitter? _roll;
+    private readonly ScrollGate _scrolls = new();
+    private Drag? _drag;
+    // Where the carriage is while its key is being dragged, between places.
+    private float _draggedCarriage;
+    private float _shownCarriage;
+    private float _shownCrank;
+    private int _crankTurns;
+    private float _tilt;
+
+    public CalculatorItem(MelonLogger.Instance log, HandCard card)
+        : base(log) => _card = card;
+
+    public CrankMachine Machine => _machine;
+
+    protected override string Name => "Crank calculator";
+
+    // Under the firing table book, well back on the desk.
+    protected override Vector3 RestingPlace => new(-3.607f, -0.52f, -16.009f);
+
+    protected override float RestingSize => 1;
+
+    protected override Vector3 HeldPosition => new(0.055f, -0.055f, 0.44f);
+
+    protected override (Vector3 Middle, Vector3 Size)? ClickBox => (new Vector3(0, 0.07f, -0.02f), new Vector3(0.42f, 0.16f, 0.20f));
+
+    // Wide enough to lie behind the card too, so that the cursor changes over it.
+    protected override Vector3 ShieldSize => new(0.95f, 0.02f, 0.7f);
+
+    private enum DragKind
+    {
+        Lever,
+        ShiftKey,
+        RangeWheel,
+        BearingWheel,
+        Note,
+    }
+
+    /// <summary>Something the mouse button is held down on.</summary>
+    private sealed class Drag
+    {
+        public DragKind Kind { get; init; }
+
+        public int Index { get; init; }
+
+        public Vector2 Start { get; init; }
+
+        public string Text { get; init; } = "";
+
+        public float Travelled { get; set; }
+
+        public int Steps { get; set; }
+    }
+
+    /// <summary>Call every frame.</summary>
+    /// <param name="isAvailable">True while a mission runs.</param>
+    public void Update(bool isAvailable)
+    {
+        if (!Prepare(isAvailable))
+        {
+            return;
+        }
+
+        HandleMouse();
+        Animate();
+        _cardModel!.Root.gameObject.SetActive(IsHeld);
+        if (IsHeld)
+        {
+            _cardModel.Show(_card);
+        }
+    }
+
+    public override void PutBack()
+    {
+        _drag = null;
+        base.PutBack();
+    }
+
+    protected override GameObject BuildContents(Transform pageSpace, Transform stand, Shapes shapes)
+    {
+        _model = new CalculatorModel(pageSpace, shapes);
+        _cardModel = new CardModel(pageSpace, shapes);
+        // Up and to the left while held, clear of the clipboard below. From the camera it is at -0.29, 0.115.
+        _cardModel.Root.localPosition = new Vector3(-0.29f, 0.115f, 0.43f) - HeldPosition;
+        _cardModel.Root.localScale = Vector3.one * CardSize;
+        _cardModel.Root.gameObject.SetActive(false);
+        _clunk = CopySound("FMOD move hit limit", pageSpace);
+        _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
+        // The desk goes where the calculator does: it is built with it and hidden with it.
+        return GunneryDesk.Build(stand, shapes);
+    }
+
+    protected override void OnBuilt()
+    {
+        _drag = null;
+        _tilt = 0;
+        _crankTurns = 0;
+        _shownCrank = 0;
+        Settle();
+        Log.Msg("The crank calculator is on the gunnery desk, to the right of the artillery computer.");
+    }
+
+    // The game's own sounds, played from where our machine is.
+    private static StudioEventEmitter? CopySound(string objectName, Transform parent)
+    {
+        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<StudioEventEmitter>()))
+        {
+            StudioEventEmitter original = found.Cast<StudioEventEmitter>();
+            if (original.gameObject.name == objectName)
+            {
+                StudioEventEmitter copy = Shapes.Child("Sound", parent).gameObject.AddComponent<StudioEventEmitter>();
+                copy.EventReference = original.EventReference;
+                return copy;
+            }
+        }
+
+        return null;
+    }
+
+    private static void Play(StudioEventEmitter? sound)
+    {
+        if (sound != null)
+        {
+            sound.Play();
+        }
+    }
+
+    private void HandleMouse()
+    {
+        if (!IsHeld || IsMoving || Cursor == null)
+        {
+            _drag = null;
+            ShowPointer(Pointer.Normal);
+            return;
+        }
+
+        Vector2 screen = Cursor.Value;
+        Mouse mouse = Mouse.current;
+        float scrolled = mouse == null ? 0 : mouse.scroll.ReadValue().y;
+        if (scrolled != 0 && _drag == null && _scrolls.Starts(Time.unscaledTime))
+        {
+            Scroll(screen, Math.Sign(scrolled));
+        }
+
+        if (_drag == null)
+        {
+            if (IsClick)
+            {
+                Keyboard keyboard = Keyboard.current;
+                Press(screen, keyboard != null && keyboard.shiftKey.isPressed);
+            }
+        }
+        else if (IsPressed)
+        {
+            Move(screen);
+        }
+        else
+        {
+            Release(screen);
+        }
+
+        ShowPointer(PointerAt(screen));
+    }
+
+    /// <summary>A hand over what can be worked, and arrows while it is being dragged.</summary>
+    public Pointer PointerAt(Vector2 screen)
+    {
+        if (_drag != null)
+        {
+            return _drag.Kind is DragKind.Lever or DragKind.RangeWheel or DragKind.BearingWheel
+                ? Pointer.DragUpDown
+                : Pointer.Drag;
+        }
+
+        CardHit onCard = CardAt(screen);
+        if (onCard.Spot != CardSpot.Outside)
+        {
+            return onCard.Spot == CardSpot.Card ? Pointer.Normal : Pointer.Hand;
+        }
+
+        string? note = NoteAt(screen);
+        if (note != null)
+        {
+            // Only a measurement can be taken from the clipboard.
+            return MapMeasurement.Read(note) != null ? Pointer.Pencil : Pointer.Normal;
+        }
+
+        return ControlAt(screen).Control is CalculatorControl.None or CalculatorControl.Body
+            ? Pointer.Normal
+            : Pointer.Hand;
+    }
+
+    /// <summary>The mouse button went down here.</summary>
+    /// <param name="screen">Where.</param>
+    /// <param name="isShifted">True while Shift is held, which turns the crank back.</param>
+    public void Press(Vector2 screen, bool isShifted = false)
+    {
+        CardHit onCard = CardAt(screen);
+        if (onCard.Spot == CardSpot.RangeWheel || onCard.Spot == CardSpot.BearingWheel)
+        {
+            DragKind kind = onCard.Spot == CardSpot.RangeWheel ? DragKind.RangeWheel : DragKind.BearingWheel;
+            _drag = new Drag { Kind = kind, Index = onCard.Wheel, Start = screen };
+            return;
+        }
+
+        if (onCard.Spot == CardSpot.Card)
+        {
+            return;
+        }
+
+        // The clipboard is in front of the machine, so it comes first. A click beside a line on it does nothing.
+        string? note = NoteAt(screen);
+        if (note != null)
+        {
+            _drag = new Drag { Kind = DragKind.Note, Start = screen, Text = note };
+            return;
+        }
+
+        CalculatorHit hit = ControlAt(screen);
+        switch (hit.Control)
+        {
+            case CalculatorControl.Lever:
+                _drag = new Drag { Kind = DragKind.Lever, Index = hit.Lever, Start = screen };
+                Move(screen);
+                break;
+            case CalculatorControl.Crank:
+                Turn(isShifted ? -1 : 1);
+                break;
+            case CalculatorControl.ShiftKey:
+                _draggedCarriage = _machine.Carriage;
+                _drag = new Drag { Kind = DragKind.ShiftKey, Index = _machine.Carriage, Start = screen };
+                break;
+            case CalculatorControl.ClearTurns:
+                Clear(0);
+                break;
+            case CalculatorControl.ClearResult:
+                Clear(1);
+                break;
+            case CalculatorControl.ResultWindow:
+                WriteAndPrint();
+                break;
+            case CalculatorControl.None:
+                PutBack();
+                break;
+        }
+    }
+
+    /// <summary>The mouse moved with the button down.</summary>
+    public void Move(Vector2 screen)
+    {
+        if (_drag == null)
+        {
+            return;
+        }
+
+        _drag.Travelled = Math.Max(_drag.Travelled, (screen - _drag.Start).magnitude);
+        switch (_drag.Kind)
+        {
+            case DragKind.Lever:
+                SetLever(_drag.Index, NearestDigit(_drag.Index, screen.y));
+                break;
+            case DragKind.ShiftKey:
+                SlideCarriage(_drag, screen);
+                break;
+            case DragKind.RangeWheel:
+            case DragKind.BearingWheel:
+                // Dragging up turns the wheel up, one digit for every fiftieth of the screen.
+                int steps = (int)((screen.y - _drag.Start.y) / (Screen.height * 0.02f));
+                if (steps != _drag.Steps)
+                {
+                    TurnWheel(_drag, steps - _drag.Steps);
+                    _drag.Steps = steps;
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>The mouse button came up here.</summary>
+    public void Release(Vector2 screen)
+    {
+        Drag? drag = _drag;
+        _drag = null;
+        if (drag == null)
+        {
+            return;
+        }
+
+        bool isClick = drag.Travelled < ClickPixels * Screen.height / 1964f;
+        switch (drag.Kind)
+        {
+            // A click moves the carriage on one place, and round to the start from the last. A drag has already
+            // chosen the place, so the carriage only has to settle into it.
+            case DragKind.ShiftKey when isClick:
+                _machine.ShiftCarriage(1);
+                Play(_clunk);
+                break;
+            case DragKind.RangeWheel or DragKind.BearingWheel when isClick && drag.Steps == 0:
+                // A click on the upper half of a wheel turns it up, on the lower half down.
+                TurnWheel(drag, IsAboveWheel(drag, screen) ? 1 : -1);
+                break;
+            case DragKind.Note when isClick || CardAt(screen).Spot != CardSpot.Outside:
+                MapMeasurement? measurement = MapMeasurement.Read(drag.Text);
+                if (measurement != null)
+                {
+                    _card.Measure(measurement);
+                    Play(_clunk);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>The wheel was rolled over this point, up being 1 and down -1.</summary>
+    public void Scroll(Vector2 screen, int steps)
+    {
+        CardHit onCard = CardAt(screen);
+        if (onCard.Spot == CardSpot.RangeWheel)
+        {
+            _card.TurnRangeWheel(onCard.Wheel, steps);
+            return;
+        }
+
+        if (onCard.Spot == CardSpot.BearingWheel)
+        {
+            _card.TurnBearingWheel(onCard.Wheel, steps);
+            return;
+        }
+
+        CalculatorHit hit = ControlAt(screen);
+        switch (hit.Control)
+        {
+            case CalculatorControl.Lever:
+                SetLever(hit.Lever, _machine.Lever(hit.Lever) + steps);
+                break;
+            case CalculatorControl.Crank:
+                Turn(steps);
+                break;
+            case CalculatorControl.ShiftKey:
+                _machine.ShiftCarriage(steps);
+                Play(_clunk);
+                break;
+        }
+    }
+
+    /// <summary>Where a point of the machine is on screen. The self-test clicks there.</summary>
+    public Vector2 ScreenPointOf(Point3 point)
+    {
+        Vector3 world = _model!.Root.TransformPoint(new Vector3((float)point.X, (float)point.Y, (float)point.Z));
+        return Eye!.WorldToScreenPoint(world);
+    }
+
+    public int LitTurnPlace => _model!.LitTurnPlace;
+
+    /// <summary>Where a point of the card is on screen.</summary>
+    public Vector2 ScreenPointOnCard(double x, double y)
+    {
+        return Eye!.WorldToScreenPoint(_cardModel!.Root.TransformPoint(new Vector3((float)x, (float)y, 0)));
+    }
+
+    private void SetLever(int lever, int digit)
+    {
+        int before = _machine.Lever(lever);
+        _machine.SetLever(lever, digit);
+        if (_machine.Lever(lever) != before)
+        {
+            Play(_clunk);
+        }
+    }
+
+    private void Turn(int direction)
+    {
+        _machine.Crank(direction);
+        _crankTurns += Math.Sign(direction);
+        SetGoals(Math.Sign(direction));
+        Play(_clunk);
+        Play(_roll);
+    }
+
+    private void Clear(int wing)
+    {
+        if (wing == 0)
+        {
+            _machine.ClearTurns();
+        }
+        else
+        {
+            _machine.ClearResult();
+        }
+
+        _wingGoals[wing] += 1;
+        SetGoals(1);
+        Play(_roll);
+    }
+
+    private void WriteAndPrint()
+    {
+        _card.WriteElevation(_machine.Reading);
+        Play(_clunk);
+        if (!_card.CanPrint)
+        {
+            return;
+        }
+
+        if (CardPrinter.Print(_card) == null)
+        {
+            Log.Warning("The card printer was not found, so no card was printed.");
+            return;
+        }
+
+        Log.Msg($"Printed your card: {_card.ShellText}, charge {_card.ChargeText}, {_card.ElevationText} degrees.");
+    }
+
+    private void SlideCarriage(Drag drag, Vector2 screen)
+    {
+        float width = ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, 1)).x -
+            ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, 0)).x;
+        _draggedCarriage = (float)CalculatorLayout.DraggedCarriage(drag.Index, screen.x - drag.Start.x, width);
+
+        int nearest = Mathf.RoundToInt(_draggedCarriage);
+        if (nearest != _machine.Carriage)
+        {
+            _machine.MoveCarriageTo(nearest);
+            Play(_clunk);
+        }
+    }
+
+    private int NearestDigit(int lever, float screenY)
+    {
+        int nearest = 0;
+        float closest = float.MaxValue;
+        for (int digit = 0; digit <= 9; digit++)
+        {
+            float away = Math.Abs(ScreenPointOf(CalculatorLayout.LeverDigit(lever, digit)).y - screenY);
+            if (away < closest)
+            {
+                closest = away;
+                nearest = digit;
+            }
+        }
+
+        return nearest;
+    }
+
+    private void TurnWheel(Drag drag, int steps)
+    {
+        if (drag.Kind == DragKind.RangeWheel)
+        {
+            _card.TurnRangeWheel(drag.Index, steps);
+        }
+        else
+        {
+            _card.TurnBearingWheel(drag.Index, steps);
+        }
+    }
+
+    private bool IsAboveWheel(Drag drag, Vector2 screen)
+    {
+        double middle = drag.Kind == DragKind.RangeWheel ? CardLayout.RangeWheelY : CardLayout.BearingWheelY;
+        return TryFindOn(_cardModel!.Root, screen, out Vector2 point) && point.y >= middle;
+    }
+
+    private CardHit CardAt(Vector2 screen)
+    {
+        return TryFindOn(_cardModel!.Root, screen, out Vector2 point)
+            ? CardLayout.Hit(point.x, point.y)
+            : new CardHit(CardSpot.Outside, -1);
+    }
+
+    private CalculatorHit ControlAt(Vector2 screen)
+    {
+        Camera? camera = Eye;
+        if (camera == null)
+        {
+            return new CalculatorHit(CalculatorControl.Body, -1);
+        }
+
+        Ray ray = camera.ScreenPointToRay(screen);
+        Vector3 origin = _model!.Root.InverseTransformPoint(ray.origin);
+        Vector3 direction = _model.Root.InverseTransformDirection(ray.direction);
+        return CalculatorLayout.Hit(
+            new Point3(origin.x, origin.y, origin.z), new Point3(direction.x, direction.y, direction.z), _machine.Carriage);
+    }
+
+    /// <summary>
+    /// The line of the clipboard's notes under this point, empty between lines, or null off the clipboard.
+    /// </summary>
+    private string? NoteAt(Vector2 screen)
+    {
+        string? found = null;
+        foreach (string tag in NoteTags)
+        {
+            NotepadSection section = NotepadSection.ResolveByTag(tag);
+            if (section == null || section.TargetText == null || !section.TargetText.isActiveAndEnabled)
+            {
+                continue;
+            }
+
+            TMP_Text text = section.TargetText;
+            if (!TryFindOn(text.transform, screen, out Vector2 point) || !text.rectTransform.rect.Contains(point))
+            {
+                continue;
+            }
+
+            found ??= "";
+            TMP_TextInfo letters = text.textInfo;
+            for (int line = 0; line < letters.lineCount; line++)
+            {
+                TMP_LineInfo info = letters.lineInfo[line];
+                if (point.y > info.ascender || point.y < info.descender)
+                {
+                    continue;
+                }
+
+                System.Text.StringBuilder words = new();
+                for (int index = info.firstCharacterIndex; index <= info.lastCharacterIndex; index++)
+                {
+                    words.Append(letters.characterInfo[index].character);
+                }
+
+                string written = words.ToString().Trim();
+                if (written.Length > 0)
+                {
+                    return written;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    // The dials turn the way the crank went: forwards rolls 9 on to 0, backwards 0 back to 9.
+    private void SetGoals(int direction)
+    {
+        for (int place = 0; place < CrankMachine.ResultDigits; place++)
+        {
+            _resultGoal[place] = Goal(_resultGoal[place], CrankMachine.Digit(_machine.Result, place), direction);
+        }
+
+        for (int place = 0; place < CrankMachine.TurnDigits; place++)
+        {
+            _turnsGoal[place] = Goal(_turnsGoal[place], CrankMachine.Digit(_machine.Turns, place), direction);
+        }
+    }
+
+    private static float Goal(float from, int digit, int direction)
+    {
+        float ahead = Mathf.Repeat((digit - from) * direction, 10);
+        return from + (direction * ahead);
+    }
+
+    // Puts everything where the machine says, without the movement.
+    private void Settle()
+    {
+        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        {
+            _shownLevers[lever] = _machine.Lever(lever);
+            _model!.SetLever(lever, _shownLevers[lever]);
+        }
+
+        for (int place = 0; place < CrankMachine.ResultDigits; place++)
+        {
+            _resultGoal[place] = _shownResult[place] = CrankMachine.Digit(_machine.Result, place);
+            _model!.SetResultDial(place, _shownResult[place]);
+        }
+
+        for (int place = 0; place < CrankMachine.TurnDigits; place++)
+        {
+            _turnsGoal[place] = _shownTurns[place] = CrankMachine.Digit(_machine.Turns, place);
+            _model!.SetTurnDial(place, _shownTurns[place]);
+        }
+
+        _shownCarriage = _machine.Carriage;
+        _model!.SetCarriage(_shownCarriage);
+    }
+
+    private void Animate()
+    {
+        float seconds = Time.unscaledDeltaTime;
+        _tilt = Mathf.MoveTowards(_tilt, IsHeld ? HeldTilt : 0, TiltDegreesPerSecond * seconds);
+        _model!.Root.localRotation = Quaternion.Euler(_tilt, 0, 0);
+
+        for (int lever = 0; lever < CrankMachine.LeverCount; lever++)
+        {
+            _shownLevers[lever] = Mathf.MoveTowards(_shownLevers[lever], _machine.Lever(lever), LeverDigitsPerSecond * seconds);
+            _model.SetLever(lever, _shownLevers[lever]);
+        }
+
+        for (int place = 0; place < CrankMachine.ResultDigits; place++)
+        {
+            _shownResult[place] = Mathf.MoveTowards(_shownResult[place], _resultGoal[place], DialDigitsPerSecond * seconds);
+            _model.SetResultDial(place, _shownResult[place]);
+        }
+
+        for (int place = 0; place < CrankMachine.TurnDigits; place++)
+        {
+            _shownTurns[place] = Mathf.MoveTowards(_shownTurns[place], _turnsGoal[place], DialDigitsPerSecond * seconds);
+            _model.SetTurnDial(place, _shownTurns[place]);
+        }
+
+        // While its key is held the carriage follows the cursor, and let go it slides into the nearest place.
+        bool isSliding = _drag != null && _drag.Kind == DragKind.ShiftKey;
+        _shownCarriage = isSliding
+            ? _draggedCarriage
+            : Mathf.MoveTowards(_shownCarriage, _machine.Carriage, CarriagePlacesPerSecond * seconds);
+        _model.SetCarriage(_shownCarriage);
+
+        _shownCrank = Mathf.MoveTowards(_shownCrank, _crankTurns, TurnsPerSecond * seconds);
+        _model.SetCrank(_shownCrank);
+
+        for (int wing = 0; wing < _wings.Length; wing++)
+        {
+            _wings[wing] = Mathf.MoveTowards(_wings[wing], _wingGoals[wing], 2 * seconds);
+            _model.SetWing(wing, _wings[wing]);
+        }
+    }
+}
