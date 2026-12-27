@@ -136,6 +136,7 @@ internal static class FireShellPatch
         // Wind makes range depend on the bearing, and the game's stored range may be from before the turret turned.
         __instance._CurrentRange_k__BackingField = (float)impact.RangeKilometres;
         DriftDegrees = impact.DriftDegrees;
+        ShotLog.Begin(__instance);
         if (GameState.UsedInRun != null)
         {
             GameState.UsedInRun.Value = true;
@@ -145,6 +146,7 @@ internal static class FireShellPatch
     public static void Postfix()
     {
         DriftDegrees = 0;
+        ShotLog.End();
     }
 }
 
@@ -158,6 +160,8 @@ internal static class ShellVisualPatch
         {
             targetPos = GameState.ApplyDrift(startPos, targetPos, FireShellPatch.DriftDegrees);
         }
+
+        ShotLog.Lands(startPos, targetPos);
     }
 }
 
@@ -225,6 +229,9 @@ internal static class ComputerPatch
 
     public static FireMissionCardPrinter? Printer { get; private set; }
 
+    /// <summary>The range and bearing dialled for that answer, and the shell and charge.</summary>
+    public static (Polar Place, Round Round)? Dialled { get; private set; }
+
     public static bool Prefix(ArtilleryComputer __instance, out (float Lowest, float Highest)? __state)
     {
         __state = null;
@@ -263,6 +270,7 @@ internal static class ComputerPatch
 
         Current = solution;
         Printer = printer;
+        Dialled = (new Polar(range, bearing), new Round(definition.ShellId, charge, shell, spec));
         __state = (__instance.minElevation, __instance.maxElevation);
         __instance.minElevation = (float)solution.ElevationDegrees;
         __instance.maxElevation = (float)solution.ElevationDegrees;
@@ -355,6 +363,16 @@ internal static class CardPatch
         bearingToTarget =
             ComputerPatch.Current.AimBearingDegrees.ToString(printer.bearingFormat, CultureInfo.CurrentCulture) +
             printer.bearingSuffix;
+    }
+
+    public static void Postfix(FireMissionCard __instance)
+    {
+        if (ComputerPatch.Current != null && ComputerPatch.Dialled is var (place, round))
+        {
+            double aim = GameState.Conditions.IsCalm ? place.BearingDegrees : ComputerPatch.Current.AimBearingDegrees;
+            ShotLog.Remember(__instance, new CardFigures(
+                round, place.RangeKilometres, aim, ComputerPatch.Current.ElevationDegrees, place, IsFromComputer: true));
+        }
     }
 }
 

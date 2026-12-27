@@ -142,7 +142,7 @@ internal sealed class OrdersPrinter
         _missionStart = Time.unscaledTime;
     }
 
-    private static Il2CppSystem.Collections.Generic.IEnumerable<string> ToGameList(IEnumerable<string> lines)
+    public static Il2CppSystem.Collections.Generic.IEnumerable<string> ToGameList(IEnumerable<string> lines)
     {
         Il2CppSystem.Collections.Generic.List<string> list = new();
         foreach (string line in lines)

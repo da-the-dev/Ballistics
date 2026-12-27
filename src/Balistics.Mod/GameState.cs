@@ -33,6 +33,9 @@ internal static class GameState
     /// <summary>The ID of the running mission, or empty in the menu.</summary>
     public static string Mission => _mission;
 
+    /// <summary>True in the Uncontested Front skirmish, where practice has its own report.</summary>
+    public static bool IsSandbox { get; private set; }
+
     /// <summary>What the story does in this mission. Null when it is off or the mission isn't part of it.</summary>
     public static StoryMission? CurrentStory { get; private set; }
 
@@ -95,6 +98,9 @@ internal static class GameState
     public static int StoryNumberForTest { get; set; }
 
     public static void UseGuns(GunController[] guns) => _guns = guns;
+
+    /// <summary>Stands in for the sandbox mission.</summary>
+    public static bool SandboxForTest { get; set; }
 #endif
 
     /// <summary>
@@ -131,7 +137,9 @@ internal static class GameState
             }
         }
 
+        IsSandbox = mission.Length > 0 && IsUncontested(missions);
 #if SELFTEST
+        IsSandbox = IsSandbox || SandboxForTest;
         mission = mission.Length == 0 ? MissionForTest : mission;
         if (StoryNumberForTest > 0)
         {
@@ -176,6 +184,18 @@ internal static class GameState
         }
 
         return true;
+    }
+
+    private static bool IsUncontested(MissionManager? missions)
+    {
+        if (missions == null || missions.CurrentMission == null || missions.CurrentMission.MissionName == null)
+        {
+            return false;
+        }
+
+        // The game spells the key "UNCONTESTED_ENGAGMENT".
+        string? title = missions.CurrentMission.MissionName.Key;
+        return title != null && title.Contains("UNCONTESTED", StringComparison.Ordinal);
     }
 
     private static int NumberOf(MissionGraph mission, OperationGraph campaign)

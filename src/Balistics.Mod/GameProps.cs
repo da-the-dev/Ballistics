@@ -207,7 +207,7 @@ internal static class GameProps
         return false;
     }
 
-    private static void Note(string what)
+    public static void Note(string what)
     {
         if (Missing.Add(what))
         {

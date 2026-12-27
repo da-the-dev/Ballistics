@@ -1,7 +1,18 @@
 namespace Balistics.Core;
 
 /// <summary>A range and compass bearing, both measured from the gun.</summary>
-public sealed record Polar(double RangeKilometres, double BearingDegrees);
+public sealed record Polar(double RangeKilometres, double BearingDegrees)
+{
+    public double KilometresTo(Polar other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        double between = (other.BearingDegrees - BearingDegrees) * Math.PI / 180;
+        double square = (RangeKilometres * RangeKilometres) + (other.RangeKilometres * other.RangeKilometres) -
+            (2 * RangeKilometres * other.RangeKilometres * Math.Cos(between));
+        // Rounding can take the square of no distance just below zero.
+        return Math.Sqrt(Math.Max(0, square));
+    }
+}
 
 /// <summary>
 /// The working the books teach, done without a single slip. It is not exact: it takes a straight line between two

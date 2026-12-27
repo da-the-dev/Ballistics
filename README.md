@@ -75,6 +75,41 @@ For AP at 10.15 km on charge 3, the book gives 17.18 at 10 km and 2.28 more at 1
 The red lever is the ones digit of an elevation, so line the numbers up on it. You can ignore the two darker result
 dials when reading an elevation.
 
+### Gunnery report
+
+In the Uncontested Front skirmish, a pedestal stands between the two printers, with a card slot and a red lever. It
+tells you where a shot's miss came from. It is there in Arc and Full.
+
+1. Work a shot, print the card and fire.
+2. Once the shell has landed, drag the card into the slot, or leave the slot empty to use the card printed last.
+3. Pull the lever. The field report printer types the report.
+
+```
+HE, charge 2. Fell 340 m SHORT and 90 m RIGHT.
+
+                 yours      right      cost
+Map range        9.57 km    9.61 km    40 m short
+Map bearing      99.5       99.5       none
+The book itself                        5 m short
+Wind, range      +0.13 km   +0.13 km   none
+Wind, bearing    0.0        0.5 left   90 m right
+Elevation sum    28.18      29.58      255 m short
+Gun laid         27.96      28.18      40 m short
+Turret laid      99.0       99.0       none
+Shell loaded     HE, 2      HE, 2      none
+The gun's scatter                      10 m long
+
+LOOK FIRST AT: elevation sum.
+```
+
+`yours` is what you wrote or set, `right` is what it should have been, going by your figures on the lines above, and
+`cost` is how far that one difference moved the shell. The costs add up to the miss. "The book itself" is what working by
+the book gets wrong when done perfectly, and the gun scatters every shot a little. Neither counts against you.
+
+The report aims at the target nearest to the point on your card, as it stood when you fired. A range and bearing read
+by clicking the map are judged apart from the wind. Typed by hand, the two share a line. A card from the artillery
+computer is judged on what you dialled.
+
 ### Story
 
 With `Story` on, the campaign makes you earn the artillery computer. It goes by mission number, so replaying a mission
@@ -143,7 +178,8 @@ game and look for its startup line in `<GameDir>/MelonLoader/Latest.log`.
 ## Tests inside the game
 
 `Balistics.Mod` also has a self-test that checks the patches from the main menu and then quits. It doesn't load a
-mission or write a save. The copy shares its saves with the real install, so the story checks switch saving off. Run it on a copy of the game, so the real install stays as it is. In zsh:
+mission or write a save. The copy shares its saves with the real install, so the story checks switch saving off, and the
+report checks, which fire a real gun, run after them. Run it on a copy of the game, so the real install stays as it is. In zsh:
 
 ```bash
 bottle="$HOME/Library/Application Support/CrossOver/Bottles/Steam x64/drive_c"

@@ -2,7 +2,7 @@ using Balistics.Core;
 using MelonLoader;
 using MelonLoader.Preferences;
 
-[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.7.2", "Balistics contributors")]
+[assembly: MelonInfo(typeof(Balistics.Mod.BalisticsMelon), "Balistics", "1.8.0", "Balistics contributors")]
 // The names MelonLoader prints in Latest.log: developer first, then game.
 [assembly: MelonGame("Iron Nest", "Iron Nest Heavy Turret Simulator")]
 // The patches are applied by hand, after checking for a mod that patches the same methods.
@@ -25,6 +25,7 @@ public sealed class BalisticsMelon : MelonMod
     private GuideItem? _guide;
     private Station? _station;
     private StoryDirector? _director;
+    private ReportUnit? _report;
     private string _cardMission = "";
     private OrdersPrinter? _orders;
     private MelonPreferences_Entry<bool>? _story;
@@ -115,11 +116,12 @@ public sealed class BalisticsMelon : MelonMod
         _guide = new GuideItem(LoggerInstance);
         _station = new Station(LoggerInstance);
         _director = new StoryDirector();
+        _report = new ReportUnit(LoggerInstance);
         _orders = new OrdersPrinter(LoggerInstance);
         GameState.Orders = _orders;
         ApplySettings();
 #if SELFTEST
-        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card, _guide, _station, _director);
+        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card, _guide, _station, _director, _report);
 #endif
         LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Mode: {_mode!.Value}. Air effect: {GameState.AirEffect}.");
     }
@@ -140,6 +142,7 @@ public sealed class BalisticsMelon : MelonMod
             {
                 _cardMission = GameState.Mission;
                 _card.Clear();
+                ShotLog.Clear();
             }
 
             Conditions weather = GameState.Conditions;
@@ -162,6 +165,7 @@ public sealed class BalisticsMelon : MelonMod
         _calculator!.Update(isAvailable);
         _guide!.Update(isAvailable);
         _station!.Update(isAvailable);
+        _report!.Update(isAvailable && GameState.Active && GameState.IsSandbox);
     }
 
     private void ApplySettings()

@@ -22,6 +22,10 @@ the design is in [PLAN.md](PLAN.md).
   the computer's outline in Blender: `Blender -b -P cover.py -- ../design <folder for renders> <path to blanket.py>`.
   Never commit the design files.
   `MeshFileTests` holds the exported file to `CalculatorLayout`.
+- The gunnery report's card slot and drag surface are copies of the multiplayer card desk's, and its hatch and lever
+  of the computer's. A card only drops into a slot in its own `slotRefs`, so `ReportUnit` adds ours to every card.
+- Map positions (`EntityLocation`, `turretBase`, where a shell lands) are local to the map board, one unit to the
+  kilometre. The gun scatters each shot, so a perfect card still misses by a little.
 - The mod borrows the game's materials and props by name (`Shapes.Surface`, `GameProps`). After a game update, look
   for "Not found in the game" in the log.
 - Don't place a borrowed prop by `mesh.bounds`: the game gives the coffee can a box ten metres wide. `GameProps` has

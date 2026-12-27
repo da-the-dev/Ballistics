@@ -42,6 +42,11 @@ internal static class CardPrinter
         paper.ApplyTimeToTarget(printer.notAvailableText);
         printer.ApplyTargetTextureToCard(paper);
         printer.ApplyPowderChargeTextureToCard(paper, card.Charge.Value);
+        if (ShotLog.TryReadRound(printer, card.ShellId, card.Charge.Value, out Round? round))
+        {
+            ShotLog.Remember(paper, card.Figures(round!)!);
+        }
+
         return paper;
     }
 

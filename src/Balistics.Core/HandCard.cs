@@ -106,6 +106,16 @@ public sealed class HandCard
         Measured = null;
     }
 
+    /// <summary>What a report needs from this card, or null before it has an elevation.</summary>
+    /// <param name="round">The shell and charge on the card.</param>
+    public CardFigures? Figures(Round round)
+    {
+        return Elevation == null
+            ? null
+            : new CardFigures(
+                round, RangeKilometres ?? RowKilometres, BearingDegrees, Elevation.Value, Measured, IsFromComputer: false);
+    }
+
     // What is written in each field, blank when unknown.
     public string ShellText => ShellId ?? "";
 

@@ -121,7 +121,20 @@ the machine. It can be switched off.
   already worked out go stale.
 - A gale of about 15 to 22 m/s. Check each mission's targets first, because a headwind could put one beyond reach.
 
-### 5. High-angle fire
+### 5. The gunnery report
+
+For practice in Uncontested Front: a pedestal with the computer's own card hatch and red lever, copied while the game
+runs. The lever has the field report printer type the report through the game's teleprinter. The design was agreed on
+a Blender mockup (`../design/report-review.blend`).
+
+`ShotReport` starts from a perfect shot and changes one figure at a time into the player's, asking the one solver
+where each would land. So each line is judged against the player's earlier figures, and the costs add up to the miss.
+`BookWorking` is the books' method done without a slip. `ShotLog` notes each printed card and the last shot with the
+targets alive at the time.
+
+Wanted later, liked by the owner: tearing the report off to carry it to the desk.
+
+### 6. High-angle fire
 
 Past the peak, more elevation means less range. The computer returns the low
 solution by default. Showing the high one is a later option.
@@ -146,6 +159,7 @@ solution by default. Showing the high one is a later option.
 | M4 Firing table | A notebook. Used in skirmishes, not yet on a broken computer |
 | M4b Hand calculator | Used in skirmishes: shots laid by hand with printed cards, at a desk with its own station |
 | M5 Full | Built. The self-test checks range, time and card bearing. No second odometer |
+| Gunnery report | Checked by the self-test with a real shot at a made-up target. Not yet used in a mission |
 | M6 Tuning | Per-shell mass and drag are estimates. No campaign playthrough yet |
 
 ### To check in a mission

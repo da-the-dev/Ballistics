@@ -1,6 +1,6 @@
 """
-Builds our own models: the crank calculator, the gunnery desk, the firing table book's holder, the guide's peg and the
-story's blanket, whose shape is in blanket.py.
+Builds our own models: the crank calculator, the gunnery desk, the firing table book's holder, the guide's peg, the
+story's blanket, whose shape is in blanket.py, and the gunnery report's pedestal.
 Runs inside Blender. It uses no game assets. Each part names the surface it should wear, and markers say where the
 game's own lamp, pencils and bolts go.
 
@@ -608,8 +608,51 @@ def blanket():
     return m
 
 
+def report():
+    """The gunnery report's pedestal, standing on the floor, x to the reader's right. The game's card hatch and lever
+    are added by the mod. ReportUnit has the same face."""
+    m = Model("report")
+    foot = Vector((0, 0.93, -0.14))  # the middle of the face's lower edge
+    up = Vector((0, 1, 1)).normalized()
+    out = Vector((0, 1, -1)).normalized()
+    long, wide = 0.37, 0.25
+    top = foot + up * long
+
+    def face(right, along, out_of=0.0):
+        p = foot + Vector((right, 0, 0)) + up * along + out * out_of
+        return (p.x, p.y, p.z)
+
+    def slab(surface, right, along, half_width, half_height, thick, bevel):
+        points = [face(right + sx * half_width, along + sy * half_height, o) for o in (0, thick)
+                  for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        m.solid("Unit", surface, points, faces, bevel)
+
+    head = [(foot.y - 0.075, foot.z), (foot.y, foot.z), (top.y, top.z), (top.y, top.z + 0.07),
+            (foot.y - 0.075, top.z + 0.07)]
+    m.prism("Unit", "paint", head, -wide, wide, bevel=0.012)
+    m.box("Unit", "paint", -0.11, 0.11, 0.05, foot.y - 0.06, -0.06, 0.13, bevel=0.014)
+    m.box("Unit", "paint", -0.17, 0.17, 0, 0.05, -0.12, 0.19, bevel=0.008)
+    for x in (-0.14, 0.14):
+        for z in (-0.09, 0.16):
+            m.lathe("Unit", "steel", (x, 0.05, z), (0, 1, 0), [(0.016, 0), (0.016, 0.012), (0.009, 0.018)], 6)
+    for y in (0.12, 0.8):
+        m.box("Unit", "steel", -0.118, 0.118, y, y + 0.025, -0.068, 0.138, bevel=0.004)
+    for right in (-wide + 0.025, wide - 0.025):
+        for along in (0.025, long - 0.025):
+            m.lathe("Unit", "steel", face(right, along), tuple(out), [(0.012, 0), (0.012, 0.007), (0.007, 0.012)], 6)
+    # The name plates, and the lever's brass seat.
+    for right, along, half_width, half_height in ((0, 0.325, 0.16, 0.027), (-0.06, 0.045, 0.055, 0.017),
+                                                  (0.155, 0.045, 0.055, 0.017)):
+        slab("ivory", right, along, half_width, half_height, 0.006, 0.0015)
+        for sx in (-1, 1):
+            m.dome("Unit", "brass", face(right + sx * (half_width - 0.012), along, 0.006), tuple(out), 0.005)
+    slab("brass", 0.155, 0.165, 0.062, 0.075, 0.012, 0.005)
+    return m
+
+
 def build():
-    return [calculator(), desk(), holder(), peg(), blanket()]
+    return [calculator(), desk(), holder(), peg(), blanket(), report()]
 
 
 def to_objects(model, collection):
