@@ -293,8 +293,8 @@ Wine can't run the download or the hash check (it has no `curl` or `tar`, and it
 <details>
 <summary><b>Releases</b></summary>
 
-Pushing a tag such as `v1.2.3`, matching the version in the code, builds the mod on GitHub and publishes a release with
-checksums and a signed record of the build. Check a download with `gh attestation verify <file> --repo da-the-dev/Ballistics`.
+Pushing a tag such as `v1.2.3`, matching the version in the code, builds the mod on GitHub and drafts a release with
+checksums and a signed record of the build. Publish the draft on the Releases page. After that it can't be changed. Check a download with `gh attestation verify <file> --repo da-the-dev/Ballistics`.
 Starting the Release workflow by hand builds the same files and releases nothing.
 
 The build has no copy of the game. It compiles against stubs of the game's assemblies from the private
