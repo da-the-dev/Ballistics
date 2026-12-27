@@ -148,6 +148,16 @@ ask. It never replaces a ModLoader that is already installed.
 
 ModLoader has the same two scripts, apart from the names at the top and this offer, so fix shared bugs in both.
 
+`installer/Ballistics.iss` builds the graphical installer, `Ballistics-Setup-<version>.exe`, with [Inno Setup](https://jrsoftware.org/isinfo.php)
+6.7 on Windows. It does what the script does, so change both together, and its version number with the mod's. Unzip the
+release zip and run:
+
+```bat
+ISCC /DFiles=<unzipped zip> /DArt=<folder with wizard.bmp and wizard-small.bmp> installer\Ballistics.iss
+```
+
+The pictures are drawn from a screenshot by `../design/showcase/installer/art.py`, and aren't in this repo.
+
 Wine can't run the download or the hash check (it has no `curl` or `tar`, and its `certutil` prints nothing).
 
 ## Setup
