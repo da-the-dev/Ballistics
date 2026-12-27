@@ -454,6 +454,18 @@ internal sealed class ReportUnit
         card.onItemRemoved = new UnityEvent<GameObject>();
         card.onSlotFilled = new UnityEvent();
         card.onSlotCleared = new UnityEvent();
+        // The game moves a card to the slot but leaves its angle and size as they were. Ours stands in the hatch at
+        // full size, however small it was on the clipboard.
+        Transform rest = card.itemAnchor;
+        card.onItemAdded.AddListener((UnityAction<GameObject>)(Action<GameObject>)(placed =>
+        {
+            placed.transform.SetPositionAndRotation(rest.position, rest.rotation);
+            DraggableItem item = placed.GetComponent<DraggableItem>();
+            if (item != null)
+            {
+                item.ApplySurfaceScaleForSurface(drag, false);
+            }
+        }));
         StudioEventEmitter sound = slot.GetComponentInChildren<StudioEventEmitter>(true);
         if (sound != null)
         {

@@ -51,6 +51,8 @@ internal sealed class ReportChecks
         steps.Enqueue((2.5f, LayTheCard));
         steps.Enqueue((1, () => Look(new Vector3(0.02f, -0.2f, -21.55f), new Vector3(0.02f, -0.85f, -22.5f))));
         steps.Enqueue((1, () => _screenshot("report-card")));
+        steps.Enqueue((0.1f, () => Look(new Vector3(0.45f, -0.55f, -22.0f), new Vector3(0.05f, -0.87f, -22.48f))));
+        steps.Enqueue((1, () => _screenshot("report-card-close")));
         steps.Enqueue((0.5f, _unit.Pull));
         steps.Enqueue((0.3f, () => _screenshot("report-pull")));
         // The printer takes a minute or two, so it is looked at every five seconds.
@@ -196,6 +198,11 @@ internal sealed class ReportChecks
         _log.Msg($"SELFTEST info: card handoff {item.enableSurfaceHandoff}, discovery tag '{item.dynamicSlotTag}'.");
         item.MoveToSlot(_unit.Slot);
         _check("The card goes into the slot", _unit.Slot.CurrentItem == item);
+        float off = Vector3.Distance(item.transform.position, _unit.Slot.itemAnchor.position);
+        float turned = Quaternion.Angle(item.transform.rotation, _unit.Slot.itemAnchor.rotation);
+        _check($"The card stands in the hatch: {off:0.000} m and {turned:0} degrees off", off < 0.01f && turned < 1);
+        float size = item.transform.lossyScale.x;
+        _check($"The card is full size: {size:0.00}", Math.Abs(size - 1) < 0.01f);
         string words = _unit.Compose()[^1];
         _check($"While the shell flies it says so: {words}", words == "The shell is still in the air.");
         // This shell was taken away, so its time is up whenever we like.

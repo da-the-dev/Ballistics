@@ -82,7 +82,8 @@ tells you where a shot's miss came from. It is there in Arc and Full.
 
 1. Work a shot, print the card and fire.
 2. Once the shell has landed, drag the card into the slot, or leave the slot empty to use the card printed last.
-3. Pull the lever. The field report printer types the report.
+3. Pull the lever. The field report printer types the report. It takes about a minute, from the bottom line up, so
+   the verdict comes first. The line to look at is underlined.
 
 ```
 HE, charge 2. Fell 340 m SHORT and 90 m RIGHT.

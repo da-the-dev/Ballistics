@@ -23,7 +23,8 @@ the design is in [PLAN.md](PLAN.md).
   Never commit the design files.
   `MeshFileTests` holds the exported file to `CalculatorLayout`.
 - The gunnery report's card slot and drag surface are copies of the multiplayer card desk's, and its hatch and lever
-  of the computer's. A card only drops into a slot in its own `slotRefs`, so `ReportUnit` adds ours to every card.
+  of the computer's. A card only drops into a slot in its own `slotRefs`, so `ReportUnit` adds ours to every card. The
+  slot leaves a card's angle and size as they were, so `ReportUnit` sets both.
 - Map positions (`EntityLocation`, `turretBase`, where a shell lands) are local to the map board, one unit to the
   kilometre. The gun scatters each shot, so a perfect card still misses by a little.
 - The mod borrows the game's materials and props by name (`Shapes.Surface`, `GameProps`). After a game update, look
