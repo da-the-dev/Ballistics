@@ -4,7 +4,7 @@
 ; Build with: ISCC /DFiles=<unzipped release zip> /DArt=<folder with the pictures> Ballistics.iss
 
 #ifndef Version
-  #define Version "1.10.1"
+  #define Version "1.10.2"
 #endif
 #define GameExe "Iron Nest Heavy Turret Simulator.exe"
 #define MelonUrl "https://github.com/LavaGang/MelonLoader/releases/download/v0.7.3/MelonLoader.x64.zip"
