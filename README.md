@@ -1,24 +1,72 @@
-# Ballistics
+<div align="center">
 
-A MelonLoader mod for IRON NEST: Heavy Turret Simulator that makes shells fly a real arc. The artillery computer gives
-the corrected settings. When it is broken, or you want to do without it, you can work a shot out by hand with the firing
-tables and a crank calculator.
-[PLAN.md](PLAN.md) has the design and what is still untested.
+<img src="docs/banner.jpg" alt="High Command to Iron Nest: Ballistics. Real shell arcs, wind and Earth rotation. Lay the gun by hand." width="100%">
 
-## Playing
+[![Release](https://img.shields.io/github/v/release/da-the-dev/Ballistics?style=flat-square&color=8c2f26)](https://github.com/da-the-dev/Ballistics/releases/latest)
+[![Test](https://github.com/da-the-dev/Ballistics/actions/workflows/test.yml/badge.svg)](https://github.com/da-the-dev/Ballistics/actions/workflows/test.yml)
+[![MelonLoader 0.7.3](https://img.shields.io/badge/MelonLoader-0.7.3-b8914e?style=flat-square)](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-4a5240?style=flat-square)](LICENSE)
 
-Turn IronNestBallistics off first. It changes the same parts of the game, so Ballistics stays off while it is loaded
-and says so in the log.
+[Download](https://github.com/da-the-dev/Ballistics/releases/latest) · [Install](#install) · [How to play](#how-to-play) · [Settings](#settings) · [For developers](#for-developers)
 
-Set the shell and charge dials before you press Calculate, because shells differ. If the shell dial shows EMPTY, the
-computer assumes its own reference shell.
+</div>
 
-Shells feel gravity, drag, wind and the Earth's rotation. The computer, card, stopwatch and map markers allow for
-them, and the card prints the bearing to lay the turret on.
+Ballistics is a mod for IRON NEST: Heavy Turret Simulator. Shells fly a real arc, with gravity, drag, wind and the
+Earth's rotation. The campaign's story changes too: you have to earn the artillery computer, which works out the
+corrected settings for you. Until you have it, or if you'd rather not use it, you lay the gun by hand with a book of
+firing tables and a crank calculator.
 
-The game has no weather, so each mission has its own wind, the same every time you play it. High
-Command gives it in its first orders, and the notebook shows it too. A mission with a broken computer
-is always calm. The campaign also makes you earn the artillery computer: see [Story](#story).
+## What's in it
+
+- Shell types differ, so set the shell and charge dials before you press Calculate.
+- A gunnery desk beside the computer holds the firing tables, the crank calculator and an illustrated guide.
+- Each mission has its own wind, which High Command gives in its first orders.
+- In the Uncontested Front skirmish, a gunnery report unit types out how far your shot missed and which part of your
+  working caused it.
+- The mod keeps your scores off the leaderboards and does nothing in multiplayer.
+
+[ModLoader](https://github.com/da-the-dev/ModLoader) ([Nexus Mods](https://www.nexusmods.com/ironnest/mods/109)) is
+optional. It adds a Mods tab to the game's settings clipboard, where you can turn Ballistics on and off and change its
+settings.
+
+## Install
+
+Get the files from the [latest release](https://github.com/da-the-dev/Ballistics/releases/latest).
+
+**Installer.** On Windows, run `Ballistics-Setup-<version>.exe` and follow the steps. It isn't signed, so Windows may
+warn you: choose More info, then Run anyway.
+
+**Zip.** If you'd rather not run an `.exe`:
+
+1. Download the zip, right-click it and choose Extract All.
+2. Close the game, open the extracted folder and double-click `Install Ballistics.bat`. It's a text file, so you can
+   open it in Notepad first to see what it does.
+3. If the script says MelonLoader is missing, type `y` to download it. If it says the .NET 6 Runtime is missing, install
+   it from the link it shows. When it asks about ModLoader, press Enter to install it or type `n` to skip it.
+4. Start the game. The first start with MelonLoader can take a few minutes.
+
+**By hand** (the only way on Mac or Linux). Install MelonLoader 0.7.3, then copy `Ballistics.Mod.dll` into the game's
+`Mods` folder and `Ballistics.Core.dll` into `UserLibs`.
+
+To remove the mod, use Windows' list of apps if you ran the installer, or `Uninstall Ballistics.bat` in the game folder
+if you used the script.
+
+> [!IMPORTANT]
+> Turn IronNestBallistics off first. It changes the same parts of the game, so Ballistics stays off while it is loaded
+> and says so in the log. Don't install MelonLoader alongside BepInEx.
+
+> [!NOTE]
+> The mod is played and tested on a Mac, running the game in CrossOver. On Windows it has been installed and started,
+> but not played. Reports are welcome.
+
+## How to play
+
+Set the shell and charge dials before you press Calculate. If the shell dial shows EMPTY, the computer assumes its own
+reference shell.
+
+The computer, card, stopwatch and map markers allow for gravity, drag, wind and rotation, and the card prints the
+bearing to lay the turret on. The game has no weather, so each mission has its own wind, the same every time you play
+it. The notebook shows it too. A mission with a broken computer is always calm.
 
 A gunnery desk stands to the right of the artillery computer during missions. It holds the firing tables (a red book
 in a brass holder), a crank calculator and a gunnery guide.
@@ -37,7 +85,8 @@ for the wind by hand. Every page is also written to
 `UserData/Ballistics/firing-tables.txt` in the game folder, for printing. Interpolating between two rows lands within
 0.25 km.
 
-### Working by hand
+<details>
+<summary><b>Working a shot by hand</b></summary>
 
 The calculator comes with a fire mission card that you fill in yourself. The guide shows how: click it to hold it up,
 click the paper for the next of its four
@@ -72,7 +121,10 @@ For AP at 10.15 km on charge 3, the book gives 17.18 at 10 km and 2.28 more at 1
 The red lever is the ones digit of an elevation, so line the numbers up on it. You can ignore the two darker result
 dials when reading an elevation.
 
-### Gunnery report
+</details>
+
+<details>
+<summary><b>The gunnery report</b></summary>
 
 In the Uncontested Front skirmish, a pedestal stands between the two printers, with a card slot and a red lever. It
 tells you where a shot's miss came from.
@@ -108,7 +160,10 @@ The report aims at the target nearest to the point on your card, as it stood whe
 by clicking the map are judged apart from the wind. Typed by hand, the two share a line. A card from the artillery
 computer is judged on what you dialled.
 
-### Story
+</details>
+
+<details>
+<summary><b>The story, mission by mission (spoilers)</b></summary>
 
 The campaign makes you earn the artillery computer. The story goes by mission number, so replaying a mission
 shows that mission again. While the computer is under its blanket, a notice stapled to the blanket says why. In mission 1
@@ -125,7 +180,9 @@ computer is delivered.
 Replaying The Gorge breaks it again. The repair card is never written into the game's saves, but the points you pay for
 it are spent like any others.
 
-The mod keeps your scores off the leaderboards, and does nothing in multiplayer.
+</details>
+
+## Settings
 
 The settings are in the `Ballistics` section of `UserData/MelonPreferences.cfg`. ModLoader can edit them, and lists
 them as Wind and drag strength, Realistic flight times and Battery latitude:
@@ -136,31 +193,12 @@ them as Wind and drag strength, Realistic flight times and Battery latitude:
 | `RealFlightTime` | false | False keeps the game's flight time at each charge's maximum range. True is about twice as long at long range, and missions weren't timed for it |
 | `Latitude` | 50 | Degrees north, for Earth rotation |
 
-## Installer scripts
+## For developers
 
-`installer/` holds `Install Ballistics.bat` and `Uninstall Ballistics.bat`. Put both at the top of the release zip, beside the
-folders with the DLLs. The install script finds the game through Steam, downloads MelonLoader 0.7.3 if it is missing
-and copies the DLLs. It checks the download against the SHA-256 in the script, so change both when MelonLoader moves on.
+[PLAN.md](PLAN.md) has the design and what is still untested.
 
-The install script also offers ModLoader, with yes as the default. For that, the zip needs a `ModLoader/` folder holding
-`Plugins`, `UserLibs` and `Uninstall ModLoader.bat` from ModLoader's release zip. Without that folder, the script doesn't
-ask. It never replaces a ModLoader that is already installed.
-
-ModLoader has the same two scripts, apart from the names at the top and this offer, so fix shared bugs in both.
-
-`installer/Ballistics.iss` builds the graphical installer, `Ballistics-Setup-<version>.exe`, with [Inno Setup](https://jrsoftware.org/isinfo.php)
-6.7 on Windows. It does what the script does, so change both together, and its version number with the mod's. Unzip the
-release zip and run:
-
-```bat
-ISCC /DFiles=<unzipped zip> /DArt=<folder with wizard.bmp and wizard-small.bmp> installer\Ballistics.iss
-```
-
-The pictures are in `installer/`. `../design/showcase/installer/art.py` draws them from a screenshot.
-
-Wine can't run the download or the hash check (it has no `curl` or `tar`, and its `certutil` prints nothing).
-
-## Setup
+<details>
+<summary><b>Setup</b></summary>
 
 1. Install the .NET 10 SDK. On macOS: `brew install dotnet@10 && brew link dotnet@10`.
 2. Install MelonLoader 0.7.3 in the game and start the game once. That first start generates the
@@ -168,7 +206,10 @@ Wine can't run the download or the hash check (it has no `curl` or `tar`, and it
 3. Copy `Local.props.example` to `Local.props` and set `GameDir` to the game folder.
 4. Run `dotnet tool restore` and `dotnet restore`.
 
-## Commands
+</details>
+
+<details>
+<summary><b>Commands</b></summary>
 
 ```bash
 dotnet format --verify-no-changes    # style check; drop the flag to fix the files
@@ -196,7 +237,10 @@ read it.
 The tests cover `Ballistics.Core` and run without the game. To check that the mod loads, deploy it, start the
 game and look for its startup line in `<GameDir>/MelonLoader/Latest.log`.
 
-## Tests inside the game
+</details>
+
+<details>
+<summary><b>Tests inside the game</b></summary>
 
 `Ballistics.Mod` also has a self-test that checks the patches from the main menu and then quits. It doesn't load a
 mission or write a save. The copy shares its saves with the real install, so the story checks switch saving off, and the
@@ -221,22 +265,37 @@ afterwards.
 
 `SelfTest=true dotnet format --verify-no-changes` includes the self-test in the style check.
 
-## Layout
+</details>
 
-| Folder | Contents |
-|---|---|
-| `src/Ballistics.Core` | Logic with no Unity or game types |
-| `src/Ballistics.Mod` | Entry point, Harmony patches and Unity calls |
-| `src/Ballistics.Mod/SelfTest` | Tests that run inside the game. Left out of normal builds |
-| `tests/Ballistics.Tests` | xUnit tests for Core |
-| `tools/models` | The Blender script for the desk and calculator, and its exporter |
-| `tools/guide` | Draws the gunnery guide's sheets |
+<details>
+<summary><b>Installer scripts</b></summary>
 
-## License
+`installer/` holds `Install Ballistics.bat` and `Uninstall Ballistics.bat`. Put both at the top of the release zip, beside the
+folders with the DLLs. The install script finds the game through Steam, downloads MelonLoader 0.7.3 if it is missing
+and copies the DLLs. It checks the download against the SHA-256 in the script, so change both when MelonLoader moves on.
 
-[GNU General Public License, version 3](LICENSE).
+The install script also offers ModLoader, with yes as the default. For that, the zip needs a `ModLoader/` folder holding
+`Plugins`, `UserLibs` and `Uninstall ModLoader.bat` from ModLoader's release zip. Without that folder, the script doesn't
+ask. It never replaces a ModLoader that is already installed.
 
-## Releases
+ModLoader has the same two scripts, apart from the names at the top and this offer, so fix shared bugs in both.
+
+`installer/Ballistics.iss` builds the graphical installer, `Ballistics-Setup-<version>.exe`, with [Inno Setup](https://jrsoftware.org/isinfo.php)
+6.7 on Windows. It does what the script does, so change both together, and its version number with the mod's. Unzip the
+release zip and run:
+
+```bat
+ISCC /DFiles=<unzipped zip> /DArt=<folder with wizard.bmp and wizard-small.bmp> installer\Ballistics.iss
+```
+
+The pictures are in `installer/`. `../design/showcase/installer/art.py` draws them from a screenshot.
+
+Wine can't run the download or the hash check (it has no `curl` or `tar`, and its `certutil` prints nothing).
+
+</details>
+
+<details>
+<summary><b>Releases</b></summary>
 
 Pushing a tag such as `v1.2.3`, matching the version in the code, builds the mod on GitHub and publishes a release with
 checksums and a signed record of the build. Check a download with `gh attestation verify <file> --repo da-the-dev/Ballistics`.
@@ -254,3 +313,26 @@ gh secret set NEXUSMODS_API_KEY --env nexus --repo da-the-dev/Ballistics
 ```
 
 The zip and installer carry the ModLoader release named in `installer/modloader-version`.
+
+</details>
+
+<details>
+<summary><b>Layout</b></summary>
+
+| Folder | Contents |
+|---|---|
+| `src/Ballistics.Core` | Logic with no Unity or game types |
+| `src/Ballistics.Mod` | Entry point, Harmony patches and Unity calls |
+| `src/Ballistics.Mod/SelfTest` | Tests that run inside the game. Left out of normal builds |
+| `tests/Ballistics.Tests` | xUnit tests for Core |
+| `tools/models` | The Blender script for the desk and calculator, and its exporter |
+| `tools/guide` | Draws the gunnery guide's sheets |
+
+</details>
+
+## Thanks
+
+- The [MelonLoader](https://github.com/LavaGang/MelonLoader) team, whose loader the mod runs on.
+- The testers on the Iron Nest Discord.
+
+[GNU General Public License, version 3](LICENSE).
