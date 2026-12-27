@@ -136,6 +136,15 @@ them as Wind and drag strength, Realistic flight times and Battery latitude:
 | `RealFlightTime` | false | False keeps the game's flight time at each charge's maximum range. True is about twice as long at long range, and missions weren't timed for it |
 | `Latitude` | 50 | Degrees north, for Earth rotation |
 
+## Installer scripts
+
+`installer/` holds `Install Ballistics.bat` and `Uninstall Ballistics.bat`. Put both at the top of the release zip, beside the
+folders with the DLLs. The install script finds the game through Steam, downloads MelonLoader 0.7.3 if it is missing
+and copies the DLLs. It checks the download against the SHA-256 in the script, so change both when MelonLoader moves on.
+The other mod has the same two scripts apart from the names at the top, so fix bugs in both.
+
+Wine can't run the download or the hash check (it has no `curl` or `tar`, and its `certutil` prints nothing).
+
 ## Setup
 
 1. Install the .NET 10 SDK. On macOS: `brew install dotnet@10 && brew link dotnet@10`.
