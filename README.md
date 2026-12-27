@@ -141,7 +141,12 @@ them as Wind and drag strength, Realistic flight times and Battery latitude:
 `installer/` holds `Install Ballistics.bat` and `Uninstall Ballistics.bat`. Put both at the top of the release zip, beside the
 folders with the DLLs. The install script finds the game through Steam, downloads MelonLoader 0.7.3 if it is missing
 and copies the DLLs. It checks the download against the SHA-256 in the script, so change both when MelonLoader moves on.
-The other mod has the same two scripts apart from the names at the top, so fix bugs in both.
+
+The install script also offers ModLoader, with yes as the default. For that, the zip needs a `ModLoader/` folder holding
+`Plugins`, `UserLibs` and `Uninstall ModLoader.bat` from ModLoader's release zip. Without that folder, the script doesn't
+ask. It never replaces a ModLoader that is already installed.
+
+ModLoader has the same two scripts, apart from the names at the top and this offer, so fix shared bugs in both.
 
 Wine can't run the download or the hash check (it has no `curl` or `tar`, and its `certutil` prints nothing).
 

@@ -73,6 +73,33 @@ if exist "%SOURCE%Uninstall %MOD%.bat" copy /Y "%SOURCE%Uninstall %MOD%.bat" "%G
 echo.
 echo %MOD% is installed.
 if exist "%GAME%\%MOD_FILE%.disabled" echo It is turned off. Turn it on in the Mods tab.
+
+rem ModLoader is optional. It comes in its own folder, so that copying by hand doesn't take it along.
+set "EXTRA=%SOURCE%ModLoader\"
+if not exist "%EXTRA%Plugins\ModLoader.Mod.dll" goto check_dotnet
+if not exist "%EXTRA%UserLibs\ModLoader.Core.dll" goto check_dotnet
+rem A copy that is already there may be newer than this one, so leave it.
+if exist "%GAME%\Plugins\ModLoader.Mod.dll" goto has_modloader
+echo.
+echo ModLoader adds a Mods tab to the game's settings, to turn mods on and off and change their settings.
+echo It also keeps scores off the leaderboards while mods are running.
+set "ANSWER=y"
+set /p "ANSWER=Install ModLoader too? [Y/n] "
+if /I not "%ANSWER:~0,1%"=="y" goto check_dotnet
+if not exist "%GAME%\Plugins\" mkdir "%GAME%\Plugins"
+if not exist "%GAME%\UserLibs\" mkdir "%GAME%\UserLibs"
+copy /Y "%EXTRA%UserLibs\ModLoader.Core.dll" "%GAME%\UserLibs\ModLoader.Core.dll" >nul
+if errorlevel 1 goto copy_failed
+copy /Y "%EXTRA%Plugins\ModLoader.Mod.dll" "%GAME%\Plugins\ModLoader.Mod.dll" >nul
+if errorlevel 1 goto copy_failed
+if exist "%EXTRA%Uninstall ModLoader.bat" copy /Y "%EXTRA%Uninstall ModLoader.bat" "%GAME%\Uninstall ModLoader.bat" >nul
+echo ModLoader is installed.
+goto check_dotnet
+
+:has_modloader
+echo ModLoader is already installed, so it was left as it is.
+
+:check_dotnet
 rem The game is x64. Windows on Arm keeps the x64 runtime in its own folder.
 set "DOTNET=%ProgramFiles%\dotnet"
 if /I "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "DOTNET=%ProgramFiles%\dotnet\x64"
