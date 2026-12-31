@@ -223,6 +223,7 @@ internal sealed class HandBook
         }
 
         _log.Msg($"Printed your card: {_card.ShellText}, charge {_card.ChargeText}, {_card.ElevationText} degrees.");
+        SurfaceList.Write(_log, "after printing a card");
     }
 
     /// <summary>Where a point of the fire mission is on screen. The self-test clicks there.</summary>

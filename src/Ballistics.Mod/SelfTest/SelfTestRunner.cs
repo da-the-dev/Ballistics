@@ -3,6 +3,7 @@ using Il2Cpp;
 using Il2CppFMODUnity;
 using Il2CppTMPro;
 using MelonLoader;
+using MelonLoader.Utils;
 using UnityEngine;
 
 namespace Ballistics.Mod.SelfTest;
@@ -115,7 +116,6 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((2, () => Screenshot("book-tab")));
         _steps.Enqueue((0.5f, () => Check("A box can be typed in away from the desk", TypeOnTheBook())));
         _steps.Enqueue((0.5f, ReleaseBook));
-        _steps.Enqueue((0.5f, ListDragSurfaces));
         _steps.Enqueue((0.1f, _guide.PickUp));
         _steps.Enqueue((2, () => Screenshot("guide-1")));
         for (int sheet = 2; sheet <= 4; sheet++)
@@ -208,38 +208,6 @@ internal sealed class SelfTestRunner
         deskCamera.fieldOfView = 60;
         deskCamera.transform.position = new Vector3(-2.35f, 0.45f, -17.0f);
         deskCamera.transform.LookAt(new Vector3(-3.85f, -0.15f, -17.0f));
-    }
-
-    // For building the book's drag: where the game lets a card be put, and what a card is told about.
-    private void ListDragSurfaces()
-    {
-        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<DragSurface>()))
-        {
-            DragSurface surface = found.Cast<DragSurface>();
-            BoxCollider box = surface.GetComponent<BoxCollider>();
-            _log.Msg($"SURFACE {PathOf(surface.transform)} active={surface.isActiveAndEnabled} at={surface.transform.position} " +
-                $"forward={surface.transform.forward} size={(box == null ? Vector3.zero : Vector3.Scale(box.size, box.transform.lossyScale))} " +
-                $"scale={surface.surfaceScaleMultiplier} priority={surface.handoffPriority}");
-        }
-
-        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<DraggableItem>()))
-        {
-            DraggableItem item = found.Cast<DraggableItem>();
-            string surface = item.surfaceRef == null ? "none" : item.surfaceRef.name;
-            _log.Msg($"ITEM {PathOf(item.transform)} surface={surface} handoff={item.enableSurfaceHandoff} " +
-                $"collider={(item.Col == null ? "none" : item.Col.GetIl2CppType().Name)} layer={item.gameObject.layer}");
-        }
-    }
-
-    private static string PathOf(Transform part)
-    {
-        string path = part.name;
-        for (Transform above = part.parent; above != null; above = above.parent)
-        {
-            path = above.name + "/" + path;
-        }
-
-        return path;
     }
 
     private void PickUp()
