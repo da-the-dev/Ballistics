@@ -22,6 +22,7 @@ public sealed class BallisticsMelon : MelonMod
     private NotebookItem? _notebook;
     private CalculatorItem? _calculator;
     private GuideItem? _guide;
+    private WindWheelItem? _wheel;
     private Station? _station;
     private StoryDirector? _director;
     private ReportUnit? _report;
@@ -118,6 +119,7 @@ public sealed class BallisticsMelon : MelonMod
         _notebook = new NotebookItem(LoggerInstance, _card);
         _calculator = new CalculatorItem(LoggerInstance, _card);
         _guide = new GuideItem(LoggerInstance);
+        _wheel = new WindWheelItem(LoggerInstance, _card);
         _station = new Station(LoggerInstance);
         _director = new StoryDirector();
         _report = new ReportUnit(LoggerInstance);
@@ -125,7 +127,7 @@ public sealed class BallisticsMelon : MelonMod
         GameState.Orders = _orders;
         ApplySettings();
 #if SELFTEST
-        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card, _guide, _station, _director, _report);
+        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card, _guide, _wheel, _station, _director, _report);
 #endif
         LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Air effect: {GameState.AirEffect}.");
     }
@@ -168,6 +170,7 @@ public sealed class BallisticsMelon : MelonMod
         _notebook!.Update(isAvailable);
         _calculator!.Update(isAvailable);
         _guide!.Update(isAvailable);
+        _wheel!.Update(isAvailable);
         _station!.Update(isAvailable);
         _report!.Update(isAvailable && GameState.Active && GameState.IsSandbox);
     }

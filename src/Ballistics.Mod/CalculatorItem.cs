@@ -25,9 +25,18 @@ internal sealed class CalculatorItem : DeskItem
     // A press that moves less than this many pixels, on a 1964 pixel high screen, is a click.
     private const float ClickPixels = 14;
     private static readonly string[] NoteTags = { "MainNotes", "MarkerNotes" };
+    private static readonly (Key Key, char Letter)[] TypingKeys =
+    {
+        (Key.Digit0, '0'), (Key.Digit1, '1'), (Key.Digit2, '2'), (Key.Digit3, '3'), (Key.Digit4, '4'),
+        (Key.Digit5, '5'), (Key.Digit6, '6'), (Key.Digit7, '7'), (Key.Digit8, '8'), (Key.Digit9, '9'),
+        (Key.Numpad0, '0'), (Key.Numpad1, '1'), (Key.Numpad2, '2'), (Key.Numpad3, '3'), (Key.Numpad4, '4'),
+        (Key.Numpad5, '5'), (Key.Numpad6, '6'), (Key.Numpad7, '7'), (Key.Numpad8, '8'), (Key.Numpad9, '9'),
+        (Key.Period, '.'), (Key.NumpadPeriod, '.'), (Key.Comma, '.'),
+    };
 
     private readonly HandCard _card;
     private readonly CrankMachine _machine = new();
+    private readonly SheetEntry _entry = new();
     private readonly float[] _shownLevers = new float[CrankMachine.LeverCount];
     private readonly float[] _shownResult = new float[CrankMachine.ResultDigits];
     private readonly float[] _resultGoal = new float[CrankMachine.ResultDigits];
@@ -52,6 +61,9 @@ internal sealed class CalculatorItem : DeskItem
         : base(log) => _card = card;
 
     public CrankMachine Machine => _machine;
+
+    /// <summary>What is being typed on the worksheet.</summary>
+    public SheetEntry Entry => _entry;
 
     protected override string Name => "Crank calculator";
 
@@ -106,7 +118,13 @@ internal sealed class CalculatorItem : DeskItem
         _cardModel!.Root.gameObject.SetActive(IsHeld);
         if (IsHeld)
         {
-            _cardModel.Show(_card);
+            HandleTyping();
+            _cardModel.Show(_card, GameState.Conditions, _entry);
+        }
+        else
+        {
+            // Esc puts the machine down without telling us, and what was typed still counts.
+            _entry.Commit(_card);
         }
     }
 
@@ -120,8 +138,8 @@ internal sealed class CalculatorItem : DeskItem
     {
         _model = new CalculatorModel(pageSpace, shapes);
         _cardModel = new CardModel(pageSpace, shapes);
-        // Up and to the left while held, clear of the clipboard below. From the camera it is at -0.29, 0.115.
-        _cardModel.Root.localPosition = new Vector3(-0.29f, 0.115f, 0.43f) - HeldPosition;
+        // At the left while held, where it was drawn. From the camera it is at -0.28, 0.026.
+        _cardModel.Root.localPosition = new Vector3(-0.2815f, 0.026f, 0.43f) - HeldPosition;
         _cardModel.Root.localScale = Vector3.one * CardSize;
         _cardModel.Root.gameObject.SetActive(false);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
@@ -141,7 +159,7 @@ internal sealed class CalculatorItem : DeskItem
     }
 
     // The game's own sounds, played from where our machine is.
-    private static StudioEventEmitter? CopySound(string objectName, Transform parent)
+    internal static StudioEventEmitter? CopySound(string objectName, Transform parent)
     {
         foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<StudioEventEmitter>()))
         {
@@ -162,6 +180,34 @@ internal sealed class CalculatorItem : DeskItem
         if (sound != null)
         {
             sound.Play();
+        }
+    }
+
+    private void HandleTyping()
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (_entry.Field == SheetField.None || keyboard == null)
+        {
+            return;
+        }
+
+        foreach ((Key key, char letter) in TypingKeys)
+        {
+            if (keyboard[key].wasPressedThisFrame)
+            {
+                _entry.Type(letter);
+            }
+        }
+
+        if (keyboard[Key.Backspace].wasPressedThisFrame)
+        {
+            _entry.Backspace();
+        }
+
+        if (keyboard[Key.Enter].wasPressedThisFrame || keyboard[Key.NumpadEnter].wasPressedThisFrame)
+        {
+            _entry.Commit(_card);
+            Play(_clunk);
         }
     }
 
@@ -212,17 +258,22 @@ internal sealed class CalculatorItem : DeskItem
                 : Pointer.Drag;
         }
 
-        CardHit onCard = CardAt(screen);
-        if (onCard.Spot != CardSpot.Outside)
-        {
-            return onCard.Spot == CardSpot.Card ? Pointer.Normal : Pointer.Hand;
-        }
-
         string? note = NoteAt(screen);
         if (note != null)
         {
             // Only a measurement can be taken from the clipboard.
             return MapMeasurement.Read(note) != null ? Pointer.Pencil : Pointer.Normal;
+        }
+
+        CardHit onCard = CardAt(screen);
+        if (onCard.Spot != CardSpot.Outside)
+        {
+            return onCard.Spot switch
+            {
+                CardSpot.Card => Pointer.Normal,
+                CardSpot.Field => Pointer.Pencil,
+                _ => Pointer.Hand,
+            };
         }
 
         return ControlAt(screen).Control is CalculatorControl.None or CalculatorControl.Body
@@ -235,6 +286,17 @@ internal sealed class CalculatorItem : DeskItem
     /// <param name="isShifted">True while Shift is held, which turns the crank back.</param>
     public void Press(Vector2 screen, bool isShifted = false)
     {
+        // A click anywhere finishes what was being typed.
+        _entry.Commit(_card);
+
+        // The clipboard is in front of everything, so it comes first. A click beside a line on it does nothing.
+        string? note = NoteAt(screen);
+        if (note != null)
+        {
+            _drag = new Drag { Kind = DragKind.Note, Start = screen, Text = note };
+            return;
+        }
+
         CardHit onCard = CardAt(screen);
         if (onCard.Spot == CardSpot.RangeWheel || onCard.Spot == CardSpot.BearingWheel)
         {
@@ -243,16 +305,14 @@ internal sealed class CalculatorItem : DeskItem
             return;
         }
 
-        if (onCard.Spot == CardSpot.Card)
+        if (onCard.Spot == CardSpot.Field)
         {
+            _entry.Start(onCard.Field);
             return;
         }
 
-        // The clipboard is in front of the machine, so it comes first. A click beside a line on it does nothing.
-        string? note = NoteAt(screen);
-        if (note != null)
+        if (onCard.Spot == CardSpot.Card)
         {
-            _drag = new Drag { Kind = DragKind.Note, Start = screen, Text = note };
             return;
         }
 

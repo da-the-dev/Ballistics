@@ -23,6 +23,7 @@ internal sealed class SelfTestRunner
     private readonly CalculatorItem _calculator;
     private readonly HandCard _card;
     private readonly GuideItem _guide;
+    private readonly WindWheelItem _wheel;
     private readonly Station _station;
     private readonly StoryDirector _director;
     private readonly Queue<(float Seconds, Action Step)> _steps = new();
@@ -30,13 +31,14 @@ internal sealed class SelfTestRunner
     private int _failures;
     private float _nextStep = SecondsBeforeStart;
 
-    public SelfTestRunner(BallisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandCard card, GuideItem guide, Station station, StoryDirector director, ReportUnit report)
+    public SelfTestRunner(BallisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandCard card, GuideItem guide, WindWheelItem wheel, Station station, StoryDirector director, ReportUnit report)
     {
         _melon = melon;
         _notebook = notebook;
         _calculator = calculator;
         _card = card;
         _guide = guide;
+        _wheel = wheel;
         _station = station;
         _director = director;
         _log = melon.LoggerInstance;
@@ -73,7 +75,17 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, FillCardFromBook));
         _steps.Enqueue((0.5f, _calculator.PickUp));
         _steps.Enqueue((2, () => Check("The calculator is picked up", _calculator.IsHeld)));
+        _steps.Enqueue((0.1f, _calculator.PutBack));
+        _steps.Enqueue((2, _wheel.PickUp));
+        _steps.Enqueue((2, TurnTheWheel));
+        _steps.Enqueue((1, () => Screenshot("wind-wheel")));
+        _steps.Enqueue((0.5f, _wheel.PutBack));
+        _steps.Enqueue((2, _calculator.PickUp));
+        _steps.Enqueue((2, () => Check("The wheel goes back and the calculator comes up", !_wheel.IsHeld && _calculator.IsHeld)));
         _steps.Enqueue((0.1f, TakeMeasurement));
+        _steps.Enqueue((0.5f, TypeOnTheSheet));
+        _steps.Enqueue((2, () => Screenshot("worksheet-typing")));
+        _steps.Enqueue((0.5f, FinishTyping));
         _steps.Enqueue((0.5f, WorkTheSum));
         _steps.Enqueue((2.5f, () => Screenshot("calculator")));
         _steps.Enqueue((0.5f, CheckPrintedCard));
@@ -284,6 +296,49 @@ internal sealed class SelfTestRunner
         text.transform.position = before;
         Check($"A clicked measurement goes on the card: {_card.RangeText}, {_card.BearingText}", _card.RangeText == "10.15 km" && _card.BearingText == "87.3");
         Check("The calculator stays up after a click on the clipboard", _calculator.IsHeld);
+    }
+
+    // The needle is dragged to a quarter turn past north, and the windows are clicked.
+    private void TurnTheWheel()
+    {
+        _wheel.Press(_wheel.ScreenPointOf(0.6 * WindWheelLayout.Radius, 0));
+        Check($"A click on the dial turns the needle: {_wheel.BearingDegrees}", Math.Abs(_wheel.BearingDegrees - 90) < 1);
+        _wheel.Press(_wheel.ScreenPointOf(0, WindWheelLayout.HeadWindowY));
+        WindShares wind = WindShares.On(GameState.Conditions, _wheel.BearingDegrees);
+        Check($"The windows go on the card: {_card.HeadTimes} {_card.CrossTimes}", _card.HeadTimes == Math.Round(wind.Head, 1) && _card.CrossTimes == Math.Round(wind.Cross, 1));
+    }
+
+    // Types the head answer, then leaves the range line open over its wheels for a screenshot.
+    private void TypeOnTheSheet()
+    {
+        _card.TakeWind(new WindShares(0.9, 0.6));
+        ClickSheet(CardLayout.X(100), CardLayout.LineY(SheetField.Head));
+        Check($"A click on a line starts typing: {_calculator.Entry.Field}", _calculator.Entry.Field == SheetField.Head);
+        TypeText("97");
+        ClickSheet(CardLayout.X(100), CardLayout.LineY(SheetField.Range));
+        Check($"The next click writes it down: {_card.HeadAnswer}", _card.HeadAnswer == 97);
+        TypeText("10.15");
+    }
+
+    private void FinishTyping()
+    {
+        ClickSheet(0, CardLayout.Y(112));
+        Check($"A typed range goes on the wheels: {_card.RangeText}", _card.RangeText == "10.15 km" && _calculator.Entry.Field == SheetField.None);
+    }
+
+    private void TypeText(string text)
+    {
+        foreach (char letter in text)
+        {
+            _calculator.Entry.Type(letter);
+        }
+    }
+
+    private void ClickSheet(double x, double y)
+    {
+        Vector2 screen = _calculator.ScreenPointOnCard(x, y);
+        _calculator.Press(screen);
+        _calculator.Release(screen);
     }
 
     private void ClickAt(Point3 point)

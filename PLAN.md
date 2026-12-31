@@ -85,9 +85,10 @@ a book on the gunnery desk, also written to a text file for printing.
 
 ### 4. Working by hand
 
-A crank calculator and a hand-written fire mission card. The book writes a table row on the card, the clipboard or the
-card's wheels give range and bearing, the machine finds the elevation between rows, and the game's printer turns the
-card into one of its own. The design was agreed on a Blender model (`../design/calculator-review.blend`). A gunnery
+A crank calculator and a fire mission worksheet (`HandCard`, `WorksheetText`). The book writes a table row on it, the
+clipboard gives range and bearing, and a wind wheel gives what to multiply HEAD and CROSS by. The player does every sum
+and types the answers, the machine finds the elevation between rows, and the game's printer turns it into a card of its
+own. Nothing checks the answers. The mock-ups are in `../design/worksheet`. The design was agreed on a Blender model (`../design/calculator-review.blend`). A gunnery
 guide drawn in the manuals' style explains it.
 The crank is clicked, with Shift to turn back: drawing circles with the mouse was tried and dropped. A fixed arrow
 shows which window of the turn counter the next turn counts in. All three are on a desk of their own, with a station like the game's

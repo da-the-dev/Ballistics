@@ -35,6 +35,23 @@ public sealed class HandCard
     /// <summary>Range and bearing as clicked on the map, before any wheel was turned. Null if typed by hand.</summary>
     public Polar? Measured { get; private set; }
 
+    /// <summary>The row's HEAD and CROSS, as the page prints them.</summary>
+    public double? HeadMetres { get; private set; }
+
+    public double? CrossDegrees { get; private set; }
+
+    /// <summary>What today's wind makes of HEAD: negative for a tail wind.</summary>
+    public double? HeadTimes { get; private set; }
+
+    /// <summary>The same for CROSS: positive when the wind comes from the right.</summary>
+    public double? CrossTimes { get; private set; }
+
+    /// <summary>The player's answer to the head sum, in metres.</summary>
+    public double? HeadAnswer { get; private set; }
+
+    /// <summary>The player's answer to the cross sum, in degrees.</summary>
+    public double? CrossAnswer { get; private set; }
+
     /// <summary>A card needs at least a shell and an elevation before it is worth printing.</summary>
     public bool CanPrint => ShellId != null && Elevation != null;
 
@@ -47,6 +64,15 @@ public sealed class HandCard
             return;
         }
 
+        // The answers were worked with another page's numbers.
+        if (ShellId != shellId || Charge != charge)
+        {
+            HeadAnswer = null;
+            CrossAnswer = null;
+        }
+
+        HeadMetres = Math.Round(Math.Abs(rows[index].HeadwindMetres));
+        CrossDegrees = Math.Round(Math.Abs(rows[index].CrosswindDegrees), 2);
         ShellId = shellId;
         Charge = charge;
         RowKilometres = (int)Math.Round(rows[index].RangeKilometres);
@@ -65,6 +91,43 @@ public sealed class HandCard
         RangeKilometres = Math.Round(measurement.RangeKilometres, 2);
         Measured = new Polar(RangeKilometres.Value, BearingDegrees.Value);
         Elevation = null;
+        // A new target: the wind's side of it and the sums are stale.
+        HeadTimes = null;
+        CrossTimes = null;
+        HeadAnswer = null;
+        CrossAnswer = null;
+    }
+
+    /// <summary>Takes what the wind wheel shows.</summary>
+    public void TakeWind(WindShares wind)
+    {
+        ArgumentNullException.ThrowIfNull(wind);
+        // Adding zero turns a rounded -0 into 0.
+        HeadTimes = Math.Round(wind.Head, 1) + 0.0;
+        CrossTimes = Math.Round(wind.Cross, 1) + 0.0;
+    }
+
+    /// <summary>Writes a number the player typed.</summary>
+    public void Write(SheetField field, double number)
+    {
+        switch (field)
+        {
+            case SheetField.Head:
+                HeadAnswer = Math.Round(number);
+                break;
+            case SheetField.Cross:
+                CrossAnswer = Math.Round(number, 2);
+                break;
+            case SheetField.Range:
+                // As far as the four wheels reach.
+                RangeKilometres = Math.Round(Math.Min(number, 99.99), 2);
+                Elevation = null;
+                break;
+            case SheetField.Bearing:
+                BearingDegrees = Bearing.Normalize(Math.Round(number, 1));
+                Elevation = null;
+                break;
+        }
     }
 
     /// <summary>Turns one of the range wheels, 0 being the tens of kilometres.</summary>
@@ -104,6 +167,12 @@ public sealed class HandCard
         BearingDegrees = null;
         Elevation = null;
         Measured = null;
+        HeadMetres = null;
+        CrossDegrees = null;
+        HeadTimes = null;
+        CrossTimes = null;
+        HeadAnswer = null;
+        CrossAnswer = null;
     }
 
     /// <summary>What a report needs from this card, or null before it has an elevation.</summary>

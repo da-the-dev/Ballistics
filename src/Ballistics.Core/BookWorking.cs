@@ -15,6 +15,21 @@ public sealed record Polar(double RangeKilometres, double BearingDegrees)
 }
 
 /// <summary>
+/// What today's wind makes of the tables' 10 m/s columns on one bearing. Head is negative for a tail wind, and cross is
+/// positive when the wind comes from the right.
+/// </summary>
+public sealed record WindShares(double Head, double Cross)
+{
+    public static WindShares On(Conditions weather, double bearingDegrees)
+    {
+        ArgumentNullException.ThrowIfNull(weather);
+        double angle = (weather.WindFromDegrees - bearingDegrees) * Math.PI / 180;
+        double share = weather.WindMetresPerSecond / 10;
+        return new WindShares(share * Math.Cos(angle), share * Math.Sin(angle));
+    }
+}
+
+/// <summary>
 /// The working the books teach, done without a single slip. It is not exact: it takes a straight line between two
 /// rows of a table, and treats wind across and along the shot separately.
 /// </summary>
@@ -32,21 +47,26 @@ public static class BookWorking
             return measured;
         }
 
-        double angle = (weather.WindFromDegrees - bearing) * Math.PI / 180;
-        double share = weather.WindMetresPerSecond / 10;
+        WindShares wind = WindShares.On(weather, bearing);
         // Positive HEAD drops the shell short, so it is added to the range. A tailwind makes it negative.
-        double head = Between(rows, range, row => row.HeadwindMetres) * share * Math.Cos(angle);
+        double head = Between(rows, range, row => row.HeadwindMetres) * wind.Head;
         // Turn towards the wind: positive when it comes from the right.
-        double cross = Between(rows, range, row => row.CrosswindDegrees) * share * Math.Sin(angle);
+        double cross = Between(rows, range, row => row.CrosswindDegrees) * wind.Cross;
 
         if (weather.EarthRotation)
         {
-            // The page's rule: 0.07 degrees left at 10 km and 0.17 at 30 km, at 50 degrees north.
-            double strength = Math.Sin(weather.LatitudeDegrees * Math.PI / 180) / Math.Sin(50 * Math.PI / 180);
-            cross -= (0.02 + (0.005 * range)) * strength;
+            cross += EarthTurnDegrees(range, weather.LatitudeDegrees);
         }
 
         return new Polar(range + (head / 1000), Bearing.Normalize(bearing + cross));
+    }
+
+    /// <summary>The turn that makes up for the Earth's, negative being left.</summary>
+    public static double EarthTurnDegrees(double rangeKilometres, double latitudeDegrees)
+    {
+        // The page's rule: 0.07 degrees left at 10 km and 0.17 at 30 km, at 50 degrees north.
+        double strength = Math.Sin(latitudeDegrees * Math.PI / 180) / Math.Sin(50 * Math.PI / 180);
+        return -(0.02 + (0.005 * rangeKilometres)) * strength;
     }
 
     /// <summary>

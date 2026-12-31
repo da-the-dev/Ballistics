@@ -19,7 +19,7 @@ firing tables and a crank calculator.
 ## What's in it
 
 - Shell types differ, so set the shell and charge dials before you press Calculate.
-- A gunnery desk beside the computer holds the firing tables, the crank calculator and an illustrated guide.
+- A gunnery desk beside the computer holds the firing tables, the crank calculator, a wind wheel and an illustrated guide.
 - Each mission has its own wind, which High Command gives in its first orders.
 - In the Uncontested Front skirmish, a gunnery report unit types out how far your shot missed and which part of your
   working caused it.
@@ -65,7 +65,7 @@ bearing to lay the turret on. The game has no weather, so each mission has its o
 it. The notebook shows it too. A mission with a broken computer is always calm.
 
 A gunnery desk stands to the right of the artillery computer during missions. It holds the firing tables (a red book
-in a brass holder), a crank calculator and a gunnery guide.
+in a brass holder), a crank calculator, a gunnery guide and a wind wheel.
 
 | To | Do this |
 |---|---|
@@ -84,20 +84,24 @@ for the wind by hand. Every page is also written to
 <details>
 <summary><b>Working a shot by hand</b></summary>
 
-The calculator comes with a fire mission card that you fill in yourself. The guide shows how: click it to hold it up,
-click the paper for the next of its four
-sheets, and click beside it to put it down.
+The calculator comes with a fire mission sheet that sets out the sum in order, with a blank for each answer. It
+writes in what you look up, and you do the arithmetic. The guide shows how: click it to hold it up, click the paper for
+the next of its four sheets, and click beside it to put it down.
 
 To work there, stand to the right of the artillery computer and press E. The view then holds on the book, the
 calculator and the guide, as it does at the game's own consoles.
 
-1. Click a row in the book. The card gets the shell, the charge, that row's range and elevation, and the gap to the
-   next row. Pick the row just below your range.
-2. Click the calculator to pick it up. The card comes up beside it.
-3. Click a measurement such as `99.5° / 11.03km` on your clipboard, or drag it onto the card, for the range and
-   bearing. You can also turn the card's small wheels by clicking, dragging or scrolling them.
-4. Work out the elevation between the two rows (see below).
-5. Click the result dials. The elevation goes on your card, and the printer by the computer prints it as a fire
+1. Click a row in the book. The sheet gets the shell, the charge, that row's elevation, the gap to the next row, and
+   the row's HEAD and CROSS. Pick the row just below your range.
+2. On a windy day, click the wind wheel to pick it up. Drag its needle to your target's bearing (scroll to trim it by
+   0.1) and click its windows. The sheet gets the two numbers to multiply HEAD and CROSS by.
+3. Click the calculator to pick it up. The sheet comes up beside it.
+4. Click a measurement such as `99.5° / 11.03km` on your clipboard, or drag it onto the sheet, for the range and
+   bearing. A new measurement clears the wind numbers, so click it before the wheel.
+5. Work lines 1 to 4: the metres and degrees the wind is worth, then your new range and bearing. Click a line, type the
+   number and press Enter. The range and bearing also have small wheels you can click, drag or scroll.
+6. Work out the elevation between the two rows (line 5, see below).
+7. Click the result dials. The elevation goes on your sheet, and the printer by the computer prints it as a fire
    mission card.
 
 | To | Do this |

@@ -85,7 +85,19 @@ public class LayoutTests
                 CardLayout.Hit(CardLayout.BearingWheelX(wheel), CardLayout.BearingWheelY));
         }
 
-        Assert.Equal(CardSpot.Card, CardLayout.Hit(0, 0.09).Spot);
-        Assert.Equal(CardSpot.Outside, CardLayout.Hit(0.1, 0).Spot);
+        Assert.Equal(CardSpot.Card, CardLayout.Hit(0, CardLayout.Y(112)).Spot);
+        Assert.Equal(CardSpot.Outside, CardLayout.Hit(0.2, 0).Spot);
+    }
+
+    [Theory]
+    [InlineData(SheetField.Head)]
+    [InlineData(SheetField.Range)]
+    [InlineData(SheetField.Cross)]
+    [InlineData(SheetField.Bearing)]
+    public void A_line_of_the_worksheet_is_found_beside_its_wheels(SheetField field)
+    {
+        CardHit hit = CardLayout.Hit(CardLayout.X(100), CardLayout.LineY(field));
+
+        Assert.Equal(new CardHit(CardSpot.Field, -1, field), hit);
     }
 }
