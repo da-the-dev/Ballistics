@@ -150,7 +150,11 @@ internal sealed class CalculatorItem : DeskItem
         _model = new CalculatorModel(pageSpace, shapes);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
         _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
-        _squeak = new CrankSound(pageSpace);
+        _squeak = CrankSound.Find(pageSpace);
+        if (_squeak == null)
+        {
+            Log.Warning("Not found in the game: the sound of a handwheel. The crank turns without it.");
+        }
         // The desk goes where the calculator does: it is built with it and hidden with it.
         return GunneryDesk.Build(stand, shapes);
     }
