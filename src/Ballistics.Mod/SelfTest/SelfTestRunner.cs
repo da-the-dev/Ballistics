@@ -50,38 +50,6 @@ internal sealed class SelfTestRunner
 
         // Each step waits for the seconds before it, so that animations can finish.
         _steps.Enqueue((0, Run));
-        _steps.Enqueue((2, () =>
-        {
-            foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Il2CppFMODUnity.StudioEventEmitter>()))
-            {
-                var emitter = found.Cast<Il2CppFMODUnity.StudioEventEmitter>();
-                Transform at = emitter.transform;
-                if (!at.name.Contains("Cog") && !at.name.Contains("heel"))
-                {
-                    continue;
-                }
-
-                string path = at.name;
-                for (Transform above = at.parent; above != null; above = above.parent)
-                {
-                    path = above.name + "/" + path;
-                }
-
-                string parts = string.Join(" ", at.parent.GetComponents<Component>().Select(part => part.GetIl2CppType().Name));
-                string own = string.Join(" ", at.GetComponents<Component>().Select(part => part.GetIl2CppType().Name));
-                _log.Msg($"PROBE emitter {path} event={emitter.EventReference.Guid} params={emitter.Params?.Length} own=[{own}] parent=[{parts}]");
-            }
-
-            foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<FMODParameterSetter>()))
-            {
-                var setter = found.Cast<FMODParameterSetter>();
-                string targets = setter.targetEmitters == null ? "null" : string.Join(",", setter.targetEmitters.Select(emitter => emitter == null ? "-" : emitter.name));
-                _log.Msg($"PROBE setter {setter.name} under {setter.transform.parent?.name} param={setter.parameterName} " +
-                    $"target={setter.target} emitters={targets} range={setter.fmodParamMin}..{setter.fmodParamMax} " +
-                    $"input={setter.inputRangeMin}..{setter.inputRangeMax} property={setter.providerPropertyName}");
-            }
-        }
-        ));
         _steps.Enqueue((1, PickUp));
         _steps.Enqueue((2, () => Check("The first time, the book is picked up closed", _notebook.IsHeld && !_notebook.IsOpen)));
         _steps.Enqueue((0.1f, () => Screenshot("closed")));
