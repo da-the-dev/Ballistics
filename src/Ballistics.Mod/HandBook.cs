@@ -85,6 +85,10 @@ internal sealed class HandBook
     private Vector3 _grip;
     private StudioEventEmitter? _grab;
     private StudioEventEmitter? _drop;
+    // Where the fire mission's page was last drawn: its middle and one unit across and up, seen from the eye, or in
+    // the world when it lies on the map. Between frames the game has the clipboard somewhere else, so clicks go by this.
+    private (Vector3 Middle, Vector3 Across, Vector3 Up)? _drawn;
+    private bool _isDrawnInWorld;
     private float _nextBuild;
 
     public HandBook(MelonLogger.Instance log, HandCard card)
@@ -153,12 +157,14 @@ internal sealed class HandBook
         {
             _desk = 0;
             Lie();
+            Remember(null);
             return;
         }
 
         if (_controller.GetEffectiveState().hidden || camera == null)
         {
             _desk = 0;
+            _drawn = null;
             return;
         }
 
@@ -186,6 +192,67 @@ internal sealed class HandBook
         }
 
         Move(place, rotation, size);
+        Remember(camera.transform);
+    }
+
+    private void Remember(Transform? eye)
+    {
+        Transform page = _sheet!.Root;
+        Vector3 middle = page.TransformPoint(Vector3.zero);
+        Vector3 across = page.TransformPoint(Vector3.right);
+        Vector3 up = page.TransformPoint(Vector3.up);
+        if (eye != null)
+        {
+            middle = eye.InverseTransformPoint(middle);
+            across = eye.InverseTransformPoint(across);
+            up = eye.InverseTransformPoint(up);
+        }
+
+        _isDrawnInWorld = eye == null;
+        _drawn = (middle, across - middle, up - middle);
+    }
+
+    // The drawn page in the world, as of now.
+    private bool TryDrawn(out Vector3 middle, out Vector3 across, out Vector3 up)
+    {
+        middle = across = up = Vector3.zero;
+        Camera camera = Camera.main;
+        if (_drawn == null || camera == null)
+        {
+            return false;
+        }
+
+        (middle, across, up) = _drawn.Value;
+        if (!_isDrawnInWorld)
+        {
+            middle = camera.transform.TransformPoint(middle);
+            across = camera.transform.TransformDirection(across);
+            up = camera.transform.TransformDirection(up);
+        }
+
+        return true;
+    }
+
+    // Where the cursor meets the drawn page, in the page's own units.
+    private bool TryFindOnPage(Vector2 screen, out Vector2 point)
+    {
+        point = Vector2.zero;
+        if (!TryDrawn(out Vector3 middle, out Vector3 across, out Vector3 up))
+        {
+            return false;
+        }
+
+        Camera camera = Camera.main;
+        Ray ray = new(camera.transform.position, camera.ScreenPointToRay(screen).direction);
+        Plane plane = new(Vector3.Cross(across, up).normalized, middle);
+        if (!plane.Raycast(ray, out float distance))
+        {
+            return false;
+        }
+
+        Vector3 from = ray.GetPoint(distance) - middle;
+        point = new Vector2(Vector3.Dot(from, across) / across.sqrMagnitude, Vector3.Dot(from, up) / up.sqrMagnitude);
+        return true;
     }
 
     // How many times its own size the book must be for a page to take this much of the screen's height.
@@ -200,7 +267,7 @@ internal sealed class HandBook
     // Within this far of the two pages.
     private bool IsWithin(Vector2 screen, double margin)
     {
-        if (_book == null || !TryFind(_sheet!.Root, screen, out Vector2 point))
+        if (_book == null || !TryFindOnPage(screen, out Vector2 point))
         {
             return false;
         }
@@ -260,7 +327,15 @@ internal sealed class HandBook
     /// <summary>Where a point of the fire mission is on screen. The self-test clicks there.</summary>
     public Vector2 ScreenPointOnSheet(double x, double y)
     {
-        return Camera.main.WorldToScreenPoint(_sheet!.Root.TransformPoint(new Vector3((float)x, (float)y, 0)));
+        TryDrawn(out Vector3 middle, out Vector3 across, out Vector3 up);
+        return Camera.main.WorldToScreenPoint(middle + (across * (float)x) + (up * (float)y));
+    }
+
+    /// <summary>Where a point of the notes is on screen. The self-test clicks there.</summary>
+    public Vector2 ScreenPointOnNotes(TMP_Text notes, Vector3 point)
+    {
+        Vector3 onPage = _sheet!.Root.InverseTransformPoint(notes.transform.TransformPoint(point));
+        return ScreenPointOnSheet(onPage.x, onPage.y);
     }
 
     /// <summary>The clipboard goes back to being a clipboard.</summary>
@@ -289,6 +364,7 @@ internal sealed class HandBook
         _spot = null;
         _isDragging = false;
         _table = null;
+        _drawn = null;
     }
 
 #if SELFTEST
@@ -624,32 +700,9 @@ internal sealed class HandBook
 
     private CardHit SheetAt(Vector2 screen)
     {
-        return TryFind(_sheet!.Root, screen, out Vector2 point)
+        return TryFindOnPage(screen, out Vector2 point)
             ? CardLayout.Hit(point.x, point.y)
             : new CardHit(CardSpot.Outside);
-    }
-
-    // Where the cursor meets the flat surface at this transform, in its own space.
-    private static bool TryFind(Transform surface, Vector2 screen, out Vector2 point)
-    {
-        point = Vector2.zero;
-        Camera camera = Camera.main;
-        if (camera == null)
-        {
-            return false;
-        }
-
-        // From the eye itself: the game's ray starts at the near plane, and the held book is closer than that.
-        Ray ray = new(camera.transform.position, camera.ScreenPointToRay(screen).direction);
-        Plane plane = new(surface.forward, surface.position);
-        if (!plane.Raycast(ray, out float distance))
-        {
-            return false;
-        }
-
-        Vector3 local = surface.InverseTransformPoint(ray.GetPoint(distance));
-        point = new Vector2(local.x, local.y);
-        return true;
     }
 
     // A line under a map line on the right page shows that it can be clicked.
@@ -686,7 +739,7 @@ internal sealed class HandBook
     }
 
     /// <summary>The line of the notes under this point, empty between lines, or null off them.</summary>
-    private static string? NoteAt(Vector2 screen, out TMP_Text? onText, out TMP_LineInfo onLine)
+    private string? NoteAt(Vector2 screen, out TMP_Text? onText, out TMP_LineInfo onLine)
     {
         onText = null;
         onLine = default;
@@ -700,7 +753,13 @@ internal sealed class HandBook
             }
 
             TMP_Text text = section.TargetText;
-            if (!TryFind(text.transform, screen, out Vector2 point) || !text.rectTransform.rect.Contains(point))
+            if (!TryFindOnPage(screen, out Vector2 onPage))
+            {
+                continue;
+            }
+
+            Vector2 point = text.transform.InverseTransformPoint(_sheet!.Root.TransformPoint(onPage));
+            if (!text.rectTransform.rect.Contains(point))
             {
                 continue;
             }

@@ -338,7 +338,7 @@ internal sealed class SelfTestRunner
 
         TMP_LineInfo line = letters.lineInfo[letters.lineCount - 1];
         Vector3 onLine = new(text.rectTransform.rect.center.x, (line.ascender + line.descender) / 2, 0);
-        _book.Press(Camera.main.WorldToScreenPoint(text.transform.TransformPoint(onLine)));
+        _book.Press(_book.ScreenPointOnNotes(text, onLine));
         Check($"A clicked measurement goes on the card: {_card.RangeText}, {_card.BearingText}", _card.RangeText == "10.15 km" && _card.BearingText == "87.3");
         Check("The calculator stays up after a click on the clipboard", _calculator.IsHeld);
     }
