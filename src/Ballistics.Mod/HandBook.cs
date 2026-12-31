@@ -27,12 +27,17 @@ internal sealed class HandBook
     private const float DeskFarHeight = 0.48f;
     private const float DeskFarMiddle = 0.75f;
     private const float ViewsPerSecond = 4;
-    private const float Cover = 24;
+    private const float Cover = 56;
+    // How far out from the pages the book can be taken hold of, and how deep the strip at the head of the right page.
+    private const double GrabMargin = 150 * CardLayout.Pixel;
+    private const double HeadStrip = 140 * CardLayout.Pixel;
+    // The cursor moving this many pixels, on a 1964 pixel high screen, turns a click into a drag.
+    private const float ClickPixels = 14;
     // The width of the open book on the map station, in metres, and how far off the player can set it down from.
     private const float TableWidth = 0.55f;
     private const float Reach = 4;
     // Let go this low on the screen and the book is back in the hand, however much of the map is behind it.
-    private const float HandHeight = 0.12f;
+    private const float HandHeight = 0.2f;
     private const string Table = "Tactical Map/Draggable Surface";
     private const string Dial = "event:/Odometer_dials/odometerDials_play";
 
@@ -52,6 +57,7 @@ internal sealed class HandBook
     private readonly MelonLogger.Instance _log;
     private readonly HandCard _card;
     private readonly SheetEntry _entry = new();
+    private readonly Thought _thought = new();
 
     private ClipboardStateController? _controller;
     // The controller's object is animated, so ours moves the one above it.
@@ -81,6 +87,12 @@ internal sealed class HandBook
     private Vector3? _spot;
     private Vector3 _spotUp;
     private bool _isDragging;
+    // Where the book was taken hold of, until it is let go or the cursor moves off with it.
+    private Vector2? _heldAt;
+    // What the clipboard hangs from in the game. While the book lies on the map it is taken off it, so that looking
+    // about doesn't carry the book along.
+    private Transform? _home;
+    private Vector3 _lyingScale;
     // From where the cursor took hold of it to its spine.
     private Vector3 _grip;
     private StudioEventEmitter? _grab;
@@ -105,14 +117,28 @@ internal sealed class HandBook
     /// <summary>True while it lies on the map station.</summary>
     public bool IsSetDown => _spot != null;
 
+    /// <summary>The player thinks of it, having gone to work without it.</summary>
+    public void MissIt() => _thought.Show("I need my book to write notes down...");
+
     /// <summary>Call every frame.</summary>
     /// <param name="isAvailable">True while a mission runs.</param>
     public void Update(bool isAvailable)
     {
+        _thought.Update();
         if (!isAvailable)
         {
             Remove();
             return;
+        }
+
+        // The eye it was taken from has gone, so it cannot go back.
+        if (_book != null && _home == null)
+        {
+            UnityEngine.Object.Destroy(_mount!.gameObject);
+            _book = null;
+            _spot = null;
+            _drawn = null;
+            _hold = null;
         }
 
         if (_book == null)
@@ -151,7 +177,6 @@ internal sealed class HandBook
         // A book left on the map is not at the desk.
         isAtDesk &= _spot == null;
         HoldForDesk(isAtDesk);
-        Restore();
         Camera camera = Camera.main;
         if (_spot != null && camera != null)
         {
@@ -161,6 +186,7 @@ internal sealed class HandBook
             return;
         }
 
+        Restore();
         if (_controller.GetEffectiveState().hidden || camera == null)
         {
             _desk = 0;
@@ -191,7 +217,7 @@ internal sealed class HandBook
             size = Mathf.Lerp(size, SizeFor(camera, height, away), _desk);
         }
 
-        Move(place, rotation, size);
+        Move(place, rotation, _scale * size);
         Remember(camera.transform);
     }
 
@@ -363,6 +389,7 @@ internal sealed class HandBook
         _book = null;
         _spot = null;
         _isDragging = false;
+        _heldAt = null;
         _table = null;
         _drawn = null;
     }
@@ -423,6 +450,7 @@ internal sealed class HandBook
 
         _controller = controller;
         _mount = controller.transform.parent;
+        _home = _mount.parent;
         _notepad = notepad;
         _board = board;
         _shapes = shapes;
@@ -502,19 +530,24 @@ internal sealed class HandBook
 
     private void Restore()
     {
-        if (_mount != null)
+        if (_mount != null && _home != null)
         {
+            if (_mount.parent != _home)
+            {
+                _mount.SetParent(_home, false);
+            }
+
             _mount.localPosition = _position;
             _mount.localRotation = _rotation;
             _mount.localScale = _scale;
         }
     }
 
-    // Puts the right page here, turned this way and this many times its size.
-    private void Move(Vector3 place, Quaternion rotation, float times)
+    // Puts the right page here, turned this way, with the clipboard's mount this big.
+    private void Move(Vector3 place, Quaternion rotation, Vector3 scale)
     {
         Quaternion turn = rotation * Quaternion.Inverse(_notepad!.rotation);
-        _mount!.localScale = _scale * times;
+        _mount!.localScale = scale;
         _mount.rotation = turn * _mount.rotation;
         _mount.position += place - _notepad.position;
     }
@@ -544,6 +577,7 @@ internal sealed class HandBook
         if (cursor == null)
         {
             _isDragging = false;
+            _heldAt = null;
             return;
         }
 
@@ -553,23 +587,70 @@ internal sealed class HandBook
             return;
         }
 
+        if (_heldAt != null)
+        {
+            float moved = (cursor.Value - _heldAt.Value).magnitude;
+            if (isPressed && moved >= ClickPixels * Screen.height / 1964f)
+            {
+                Grab(_heldAt.Value);
+            }
+            else if (!isPressed)
+            {
+                Click(_heldAt.Value);
+                _heldAt = null;
+            }
+
+            return;
+        }
+
         if (!isClick)
         {
             return;
         }
 
-        // The cover round the pages is what it is carried by.
-        if (IsWithin(cursor.Value, Cover * 3 * CardLayout.Pixel) && !IsWithin(cursor.Value, 0))
+        if (CanGrab(cursor.Value))
         {
-            Grab(cursor.Value);
+            _heldAt = cursor.Value;
             return;
         }
 
         Press(cursor.Value);
     }
 
+    // Anywhere that isn't for writing on: the cover, the fire mission between its boxes and the head of the notes.
+    private bool CanGrab(Vector2 screen)
+    {
+        if (!IsWithin(screen, GrabMargin) || !TryFindOnPage(screen, out Vector2 point))
+        {
+            return false;
+        }
+
+        if (!IsWithin(screen, 0))
+        {
+            return true;
+        }
+
+        bool isOnNotes = point.x > CardLayout.HalfWidth;
+        return isOnNotes ? point.y > CardLayout.Top - HeadStrip : SheetAt(screen).Spot != CardSpot.Field;
+    }
+
+    // Pressed and let go in one place. On the cover of a book lying on the map, that picks it up.
+    private void Click(Vector2 screen)
+    {
+        if (_spot != null && !IsWithin(screen, 0))
+        {
+            _entry.Commit(_card);
+            _spot = null;
+            Play(_drop);
+            return;
+        }
+
+        Press(screen);
+    }
+
     private void Grab(Vector2 screen)
     {
+        _heldAt = null;
         _entry.Commit(_card);
         if (!FindTable())
         {
@@ -657,7 +738,14 @@ internal sealed class HandBook
         // Just clear of the map, and the spine is the spot, with the right page's middle half a page from it.
         Vector3 place = table.TransformPoint(_spot!.Value) - (table.forward * 0.015f) +
             (flat * Vector3.right * (_pageWidth * times / 2));
-        Move(place, flat, times);
+        if (_mount!.parent == _home)
+        {
+            Restore();
+            _mount.SetParent(null, true);
+            _lyingScale = _mount.localScale;
+        }
+
+        Move(place, flat, _lyingScale * times);
     }
 
     private static void Play(StudioEventEmitter? sound)

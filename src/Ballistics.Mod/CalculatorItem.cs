@@ -130,6 +130,18 @@ internal sealed class CalculatorItem : DeskItem
         Animate();
     }
 
+    /// <summary>The desk is no use without the book to write in, which is said if it lies on the map.</summary>
+    public override void PickUp()
+    {
+        if (_book.IsSetDown)
+        {
+            _book.MissIt();
+            return;
+        }
+
+        base.PickUp();
+    }
+
     public override void PutBack()
     {
         _drag = null;

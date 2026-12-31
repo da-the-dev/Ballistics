@@ -123,7 +123,7 @@ public sealed class BallisticsMelon : MelonMod
         _calculator = new CalculatorItem(LoggerInstance, _card, _handBook);
         _guide = new GuideItem(LoggerInstance);
         _wheel = new WindWheelItem(LoggerInstance, _card);
-        _station = new Station(LoggerInstance);
+        _station = new Station(LoggerInstance, _handBook);
         _director = new StoryDirector();
         _report = new ReportUnit(LoggerInstance);
         _orders = new OrdersPrinter(LoggerInstance);

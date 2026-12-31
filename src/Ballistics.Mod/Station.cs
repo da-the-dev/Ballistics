@@ -3,6 +3,7 @@ using Il2CppInterop.Runtime;
 using MelonLoader;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
 
 namespace Ballistics.Mod;
 
@@ -23,11 +24,17 @@ internal sealed class Station
     private static readonly Vector3 StandingSize = new(0.9f, 2.2f, 0.95f);
 
     private readonly MelonLogger.Instance _log;
+    private readonly HandBook _book;
+    private BoxCollider? _floor;
     private GameObject? _station;
     private float _nextBuild;
     private bool _hasWarned;
 
-    public Station(MelonLogger.Instance log) => _log = log;
+    public Station(MelonLogger.Instance log, HandBook book)
+    {
+        _log = log;
+        _book = book;
+    }
 
     /// <summary>The station's trigger, or null before it is built.</summary>
     public CameraZoneTrigger? Trigger => _station == null ? null : _station.GetComponentInChildren<CameraZoneTrigger>(true);
@@ -55,6 +62,31 @@ internal sealed class Station
         if (_station.activeSelf != isAvailable)
         {
             _station.SetActive(isAvailable);
+        }
+
+        WaitForTheBook(isAvailable);
+    }
+
+    // With the book left on the map the station can't be entered, and pressing E there says why.
+    private void WaitForTheBook(bool isAvailable)
+    {
+        if (_floor == null)
+        {
+            return;
+        }
+
+        _floor.enabled = !_book.IsSetDown;
+        Keyboard keyboard = Keyboard.current;
+        Camera camera = Camera.main;
+        if (!isAvailable || !_book.IsSetDown || keyboard == null || camera == null || !keyboard.eKey.wasPressedThisFrame)
+        {
+            return;
+        }
+
+        Vector3 away = camera.transform.position - StandingPlace;
+        if (Math.Abs(away.x) <= StandingSize.x / 2 && Math.Abs(away.z) <= StandingSize.z / 2)
+        {
+            _book.MissIt();
         }
     }
 
@@ -91,6 +123,7 @@ internal sealed class Station
         BoxCollider floor = zone.GetComponent<BoxCollider>();
         // The story switches the computer's off while the computer is under canvas, and this is a copy of it.
         floor.enabled = true;
+        _floor = floor;
         floor.center = Vector3.zero;
         floor.size = StandingSize;
         MeshRenderer marker = zone.GetComponent<MeshRenderer>();
