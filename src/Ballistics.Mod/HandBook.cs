@@ -16,9 +16,13 @@ internal sealed class HandBook
 {
     // Long enough for any stay at the desk. The hold is cancelled on the way out.
     private const float HoldSeconds = 100000;
-    // How much of the screen's height a page takes.
+    // How much of the screen's height a page takes, and at the desk where its middle is, from the bottom.
     private const float CloseHeight = 0.9f;
-    private const float DeskHeight = 0.55f;
+    private const float DeskNearHeight = 0.84f;
+    private const float DeskNearMiddle = 0.55f;
+    private const float DeskFarHeight = 0.48f;
+    private const float DeskFarMiddle = 0.75f;
+    private const float ViewsPerSecond = 4;
     private const float Cover = 24;
     private const float BlendsPerSecond = 7;
     private const string Dial = "event:/Odometer_dials/odometerDials_play";
@@ -57,6 +61,8 @@ internal sealed class HandBook
     private float _pageHeight;
     private uint? _hold;
     private float _blend;
+    // 1 with the book forward at the desk, 0 with the machine forward.
+    private float _near;
     private DynamicCursorManager? _cursor;
     private bool _wasPressed;
     private float _nextBuild;
@@ -103,8 +109,12 @@ internal sealed class HandBook
 
     /// <summary>Puts the book where it belongs. Call after the game's animations.</summary>
     /// <param name="isAtDesk">True while the calculator is up.</param>
-    public void Place(bool isAtDesk)
+    /// <param name="view">What is brought forward there.</param>
+    public void Place(bool isAtDesk, DeskView view)
     {
+        _near = isAtDesk
+            ? Mathf.MoveTowards(_near, view == DeskView.Book ? 1 : 0, ViewsPerSecond * Time.unscaledDeltaTime)
+            : 0;
         if (_book == null || _controller == null || _mount == null)
         {
             return;
@@ -122,11 +132,11 @@ internal sealed class HandBook
 
         if (isAtDesk || state.focused)
         {
-            // Where the right page's middle goes. Close up the spine is mid-screen; at the desk it leaves the right
-            // half to the machine.
-            float height = isAtDesk ? DeskHeight : CloseHeight;
+            // The spine is mid-screen, so the right page's middle is half a page to the right of it.
+            float height = isAtDesk ? Mathf.Lerp(DeskFarHeight, DeskNearHeight, _near) : CloseHeight;
+            float middleHeight = isAtDesk ? Mathf.Lerp(DeskFarMiddle, DeskNearMiddle, _near) : 0.5f;
             float halfPage = height * _pageWidth / _pageHeight / camera.aspect / 2;
-            Vector2 middle = isAtDesk ? new Vector2(0.01f + (3 * halfPage), 0.5f) : new Vector2(0.5f + halfPage, 0.5f);
+            Vector2 middle = new(0.5f + halfPage, middleHeight);
             float away = camera.transform.InverseTransformPoint(_notepad!.position).z;
             float tall = 2 * away * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2) * height;
             Move(camera.ViewportToWorldPoint(new Vector3(middle.x, middle.y, away)), camera.transform.rotation, tall / _pageHeight);

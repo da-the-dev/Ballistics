@@ -10,7 +10,7 @@ namespace Ballistics.Mod;
 
 /// <summary>
 /// The crank calculator on its shelf by the artillery computer. Levers and the carriage key are dragged, the crank is
-/// clicked, with Shift to go back, and a click on the result prints the card.
+/// circled with the cursor or clicked, with Shift to go back, and a click on the result prints the card.
 /// </summary>
 internal sealed class CalculatorItem : DeskItem
 {
@@ -21,8 +21,13 @@ internal sealed class CalculatorItem : DeskItem
     private const float CarriagePlacesPerSecond = 6;
     private const float HeldTilt = -32;
     private const float TiltDegreesPerSecond = 60;
-    // Smaller than life and to the right, to leave the rest to the book.
-    private const float HeldScale = 0.7f;
+    private const float HeldScale = 0.95f;
+    // Where the machine's middle is held, as parts of the screen's height from the bottom: forward, and out of the
+    // way of the book with only its top showing.
+    private const float ForwardHeight = 0.185f;
+    private const float AwayHeight = -0.175f;
+    private const float HeldDistance = 0.44f;
+    private const float ViewsPerSecond = 4;
     // A press that moves less than this many pixels, on a 1964 pixel high screen, is a click.
     private const float ClickPixels = 14;
     private readonly HandCard _card;
@@ -37,9 +42,9 @@ internal sealed class CalculatorItem : DeskItem
     private CalculatorModel? _model;
     private StudioEventEmitter? _clunk;
     private StudioEventEmitter? _roll;
-    // The squeak of the gun's handwheels, which loops for as long as our crank is going round.
-    private StudioEventEmitter? _squeak;
-    private bool _isSqueaking;
+    private CrankSound? _squeak;
+    // 1 with the machine forward and 0 with it out of the way.
+    private float _forward = 1;
     private readonly ScrollGate _scrolls = new();
     private Drag? _drag;
     // Where the carriage is while its key is being dragged, between places.
@@ -47,6 +52,7 @@ internal sealed class CalculatorItem : DeskItem
     private float _shownCarriage;
     private float _shownCrank;
     private int _crankTurns;
+    private float _lastCrank;
     private float _tilt;
 
     private readonly HandBook _book;
@@ -60,6 +66,14 @@ internal sealed class CalculatorItem : DeskItem
 
     public CrankMachine Machine => _machine;
 
+    /// <summary>Whether the book or this machine is brought forward.</summary>
+    public DeskView View { get; private set; } = DeskView.Machine;
+
+#if SELFTEST
+    /// <summary>Holds a view for a picture, whatever the real cursor does.</summary>
+    public DeskView? TestView { get; set; }
+#endif
+
     protected override string Name => "Crank calculator";
 
     // Under the firing table book, well back on the desk.
@@ -67,9 +81,12 @@ internal sealed class CalculatorItem : DeskItem
 
     protected override float RestingSize => 1;
 
-    protected override Vector3 HeldPosition => new(0.2f, -0.033f, 0.44f);
+    protected override Vector3 HeldPosition => new(0, (ForwardHeight - 0.5f) * ScreenHeight, HeldDistance);
 
     protected override float HeldSize => HeldScale;
+
+    // The height of what is seen at the distance the machine is held, in metres, with the game's 60 degree lens.
+    private static float ScreenHeight => 2 * HeldDistance * Mathf.Tan(30 * Mathf.Deg2Rad);
 
     protected override (Vector3 Middle, Vector3 Size)? ClickBox => (new Vector3(0, 0.07f, -0.02f), new Vector3(0.42f, 0.16f, 0.20f));
 
@@ -80,6 +97,7 @@ internal sealed class CalculatorItem : DeskItem
     {
         Lever,
         ShiftKey,
+        Crank,
     }
 
     /// <summary>Something the mouse button is held down on.</summary>
@@ -92,6 +110,10 @@ internal sealed class CalculatorItem : DeskItem
         public Vector2 Start { get; init; }
 
         public float Travelled { get; set; }
+
+        public bool IsShifted { get; init; }
+
+        public CrankTurn? Turn { get; init; }
     }
 
     /// <summary>Call every frame.</summary>
@@ -103,6 +125,7 @@ internal sealed class CalculatorItem : DeskItem
             return;
         }
 
+        ChooseView();
         HandleMouse();
         Animate();
     }
@@ -110,7 +133,7 @@ internal sealed class CalculatorItem : DeskItem
     public override void PutBack()
     {
         _drag = null;
-        StopSqueak();
+        _squeak?.Stop();
         base.PutBack();
     }
 
@@ -119,7 +142,7 @@ internal sealed class CalculatorItem : DeskItem
         _model = new CalculatorModel(pageSpace, shapes);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
         _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
-        _squeak = CopySound("Rotation Cogwheel loop", pageSpace);
+        _squeak = CrankSound.Find(pageSpace);
         if (_squeak == null)
         {
             Log.Warning("Not found in the game: the sound of a handwheel. The crank turns without it.");
@@ -169,14 +192,35 @@ internal sealed class CalculatorItem : DeskItem
         }
     }
 
-    private void StopSqueak()
+    private void ChooseView()
     {
-        if (_isSqueaking && _squeak != null)
+        // Each time it is picked up, the machine comes first.
+        if (!IsHeld)
         {
-            _squeak.Stop();
+            View = DeskView.Machine;
+        }
+        else if (Cursor != null)
+        {
+            View = DeskFocus.Next(View, Cursor.Value.y / Screen.height, IsPressed || _drag != null);
         }
 
-        _isSqueaking = false;
+#if SELFTEST
+        View = TestView ?? View;
+#endif
+    }
+
+    // Holds the machine lower while the book is forward.
+    private void Lower()
+    {
+        _forward = IsHeld
+            ? Mathf.MoveTowards(_forward, View == DeskView.Machine ? 1 : 0, ViewsPerSecond * Time.unscaledDeltaTime)
+            : 1;
+        Transform pageSpace = _model!.Root.parent;
+        Camera? camera = Eye;
+        float down = (1 - _forward) * (ForwardHeight - AwayHeight) * ScreenHeight;
+        _model.Root.localPosition = camera == null || down == 0
+            ? Vector3.zero
+            : pageSpace.InverseTransformVector(camera.transform.up * -down);
     }
 
     private void HandleMouse()
@@ -255,7 +299,14 @@ internal sealed class CalculatorItem : DeskItem
                 Move(screen);
                 break;
             case CalculatorControl.Crank:
-                Turn(isShifted ? -1 : 1);
+                Vector2 hub = ScreenPointOf(CrankHub);
+                _drag = new Drag
+                {
+                    Kind = DragKind.Crank,
+                    Start = screen,
+                    IsShifted = isShifted,
+                    Turn = new CrankTurn(hub.x, hub.y, screen.x, screen.y),
+                };
                 break;
             case CalculatorControl.ShiftKey:
                 _draggedCarriage = _machine.Carriage;
@@ -293,6 +344,9 @@ internal sealed class CalculatorItem : DeskItem
             case DragKind.ShiftKey:
                 SlideCarriage(_drag, screen);
                 break;
+            case DragKind.Crank:
+                TurnBy(_drag.Turn!.Move(screen.x, screen.y));
+                break;
         }
     }
 
@@ -314,6 +368,14 @@ internal sealed class CalculatorItem : DeskItem
             case DragKind.ShiftKey when isClick:
                 _machine.ShiftCarriage(1);
                 Play(_clunk);
+                break;
+            case DragKind.Crank when isClick && !drag.Turn!.HasTurned:
+                Turn(drag.IsShifted ? -1 : 1);
+                break;
+            case DragKind.Crank:
+                TurnBy(drag.Turn!.Release());
+                // The crank stays where the hand left it, and goes on from there to its rest.
+                _shownCrank = _crankTurns + (float)(drag.Turn.Turns - Math.Round(drag.Turn.Turns));
                 break;
         }
     }
@@ -361,10 +423,13 @@ internal sealed class CalculatorItem : DeskItem
         _machine.Crank(direction);
         _crankTurns += Math.Sign(direction);
         SetGoals(Math.Sign(direction));
-        if (!_isSqueaking)
+    }
+
+    private void TurnBy(int turns)
+    {
+        for (int turn = 0; turn < Math.Abs(turns); turn++)
         {
-            Play(_squeak);
-            _isSqueaking = true;
+            Turn(Math.Sign(turns));
         }
     }
 
@@ -402,6 +467,16 @@ internal sealed class CalculatorItem : DeskItem
         {
             _machine.MoveCarriageTo(nearest);
             Play(_clunk);
+        }
+    }
+
+    // The middle of the circle the handle goes round.
+    private static Point3 CrankHub
+    {
+        get
+        {
+            Point3 handle = CalculatorLayout.ControlPoint(CalculatorControl.Crank, 0);
+            return new Point3(handle.X, CalculatorLayout.DrumHeight, 0);
         }
     }
 
@@ -482,6 +557,26 @@ internal sealed class CalculatorItem : DeskItem
         _model!.SetCarriage(_shownCarriage);
     }
 
+    // In the hand the crank goes where the cursor takes it, and let go it finishes its turn by itself.
+    private void AnimateCrank(float seconds)
+    {
+        CrankTurn? held = _drag?.Turn;
+        if (held != null)
+        {
+            // The turns already counted are in _crankTurns, so only what is over is added.
+            _shownCrank = _crankTurns + (float)(held.Turns - Math.Truncate(held.Turns));
+        }
+        else
+        {
+            _shownCrank = Mathf.MoveTowards(_shownCrank, _crankTurns, TurnsPerSecond * seconds);
+        }
+
+        _model!.SetCrank(_shownCrank);
+        float speed = seconds > 0 ? Math.Abs(_shownCrank - _lastCrank) / seconds / TurnsPerSecond : 0;
+        _lastCrank = _shownCrank;
+        _squeak?.Update(speed);
+    }
+
     private void Animate()
     {
         float seconds = Time.unscaledDeltaTime;
@@ -513,12 +608,8 @@ internal sealed class CalculatorItem : DeskItem
             : Mathf.MoveTowards(_shownCarriage, _machine.Carriage, CarriagePlacesPerSecond * seconds);
         _model.SetCarriage(_shownCarriage);
 
-        _shownCrank = Mathf.MoveTowards(_shownCrank, _crankTurns, TurnsPerSecond * seconds);
-        _model.SetCrank(_shownCrank);
-        if (_isSqueaking && _shownCrank == _crankTurns)
-        {
-            StopSqueak();
-        }
+        AnimateCrank(seconds);
+        Lower();
 
         for (int wing = 0; wing < _wings.Length; wing++)
         {

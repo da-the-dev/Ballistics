@@ -135,7 +135,7 @@ public sealed class BallisticsMelon : MelonMod
     }
 
     public override void OnLateUpdate() =>
-        _handBook?.Place(_calculator != null && _calculator.IsHeld);
+        _handBook?.Place(_calculator != null && _calculator.IsHeld, _calculator?.View ?? DeskView.Machine);
 
     public override void OnUpdate()
     {

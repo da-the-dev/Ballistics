@@ -92,18 +92,23 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.5f, FinishTyping));
         _steps.Enqueue((0.5f, TypeTheRest));
         _steps.Enqueue((1, () => Screenshot("worksheet-filled")));
-        _steps.Enqueue((0.5f, WorkTheSum));
+        _steps.Enqueue((0.5f, () => _calculator.TestView = DeskView.Book));
+        _steps.Enqueue((1.5f, () => Screenshot("desk-book")));
+        _steps.Enqueue((0.5f, () => _calculator.TestView = DeskView.Machine));
+        _steps.Enqueue((1.5f, WorkTheSum));
         _steps.Enqueue((2.5f, () => Screenshot("calculator")));
         _steps.Enqueue((0.5f, CheckPrintedCard));
         _steps.Enqueue((0.1f, ClickThePointers));
         _steps.Enqueue((0.1f, ShiftClickTheCrank));
         _steps.Enqueue((0.1f, DragTheKey));
+        _steps.Enqueue((0.1f, CircleTheCrank));
         _steps.Enqueue((1, () => Check(
             $"The arrow's number is lit: place {_calculator.LitTurnPlace}",
             _calculator.LitTurnPlace == _calculator.Machine.Carriage)));
         _steps.Enqueue((0.5f, CheckPointers));
         _steps.Enqueue((0.1f, _calculator.PutBack));
         _steps.Enqueue((2, () => Check("The calculator goes back", !_calculator.IsHeld)));
+        _steps.Enqueue((0.1f, () => _calculator.TestView = null));
         _steps.Enqueue((0.1f, () => HoldBook(true, false)));
         _steps.Enqueue((2, () => Screenshot("book-caps")));
         _steps.Enqueue((0.5f, () => HoldBook(true, true)));
@@ -750,6 +755,26 @@ internal sealed class SelfTestRunner
         _calculator.Press(crank, isShifted: true);
         _calculator.Release(crank);
         Check($"A Shift-click takes away: {_calculator.Machine.Result}", _calculator.Machine.Result == 0);
+    }
+
+    private void CircleTheCrank()
+    {
+        Click(CalculatorControl.ClearResult);
+        CrankMachine machine = _calculator.Machine;
+        long expected = 2 * machine.Setting * (long)Math.Pow(10, machine.Carriage);
+        Vector2 hub = _calculator.ScreenPointOf(new Point3(
+            CalculatorLayout.ControlPoint(CalculatorControl.Crank, 0).X, CalculatorLayout.DrumHeight, 0));
+        Vector2 start = _calculator.ScreenPointOf(CalculatorLayout.ControlPoint(CalculatorControl.Crank, 0));
+        Vector2 arm = start - hub;
+        _calculator.Press(start);
+        // Twice round clockwise.
+        for (int step = 1; step <= 16; step++)
+        {
+            _calculator.Move(hub + (Vector2)(Quaternion.Euler(0, 0, -45 * step) * arm));
+        }
+
+        _calculator.Release(start);
+        Check($"Circling the crank twice adds twice: {machine.Result}", machine.Result == expected);
     }
 
     private void PrintWeather()
