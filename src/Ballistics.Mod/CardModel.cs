@@ -67,6 +67,21 @@ internal sealed class CardModel
         _handwriting = Shapes.FindFont("HandWritingbd SDF");
         Root = Shapes.Child("Card", parent);
         const float half = (float)CardLayout.HalfWidth;
+        // The book's cover, and the right page under the clipboard.
+        float cover = 20 * (float)CardLayout.Pixel;
+        float right = (float)CardLayout.RightPageX;
+        shapes.Box(
+            "Cover",
+            Root,
+            Leather,
+            new Vector3(-half - cover, (float)CardLayout.Bottom - cover, 0.012f),
+            new Vector3(right + half + cover, (float)CardLayout.Top + cover, 0.014f));
+        shapes.Box(
+            "Right page",
+            Root,
+            shapes.Paper(Paper),
+            new Vector3(right - half, (float)CardLayout.Bottom, 0.010f),
+            new Vector3(right + half, (float)CardLayout.Top, 0.012f));
         shapes.Box(
             "Paper",
             Root,
@@ -91,10 +106,10 @@ internal sealed class CardModel
         Section("B", "BOOK  (click the row)", 420);
         Printed("ROW", Left, 482, Heading);
         _row = Written(136, 482);
-        Printed("ELEV", 292, 482, Heading);
-        _rowElevation = Written(390, 482);
-        Printed("GAP", 548, 482, Heading);
-        _gap = Written(632, 482);
+        Printed("ELEV", 308, 482, Heading);
+        _rowElevation = Written(402, 482);
+        Printed("GAP", 558, 482, Heading);
+        _gap = Written(638, 482);
         Printed("HEAD", Left, 548, Heading);
         _tableHead = Written(168, 548);
         Printed("CROSS", 408, 548, Heading);
@@ -118,7 +133,7 @@ internal sealed class CardModel
         Section("3", "CROSS: degrees to turn", 1130);
         _crossSum = Written(Left, 1194);
         AddBox(SheetField.Cross);
-        _crossSide = Printed("", 562, 1194, Heading);
+        _crossSide = Printed("", 630, 1194, 30);
 
         Section("4", "NEW BEARING", 1292);
         _bearingSum = Written(Left, 1356, 34);
@@ -270,7 +285,8 @@ internal sealed class CardModel
         {
             float x = (float)CardLayout.CellPixelsX(field, cell);
             figures[cell] = _shapes.Label("Figure", Root, Print, "", Size(48), _handwriting);
-            figures[cell].transform.localPosition = At(x, y, -0.0008f);
+            // The handwriting sits high in its line.
+            figures[cell].transform.localPosition = At(x, y + 9, -0.0008f);
             blanks[cell] = _shapes.Box("Blank", Root, Faint, At(x - 15, y + 24, -0.0006f), At(x + 15, y + 20, -0.0003f));
         }
 

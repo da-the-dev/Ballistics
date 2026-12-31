@@ -132,6 +132,8 @@ public sealed class BallisticsMelon : MelonMod
         LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Air effect: {GameState.AirEffect}.");
     }
 
+    public override void OnLateUpdate() => _calculator?.LateUpdate();
+
     public override void OnUpdate()
     {
         if (!_patched)

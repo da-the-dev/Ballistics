@@ -22,6 +22,8 @@ internal sealed class CalculatorItem : DeskItem
     private const float HeldTilt = -32;
     private const float TiltDegreesPerSecond = 60;
     private const float CardSize = 0.75f;
+    // Smaller than life and to the right, to leave the left half to the book.
+    private const float HeldScale = 0.694f;
     // A press that moves less than this many pixels, on a 1964 pixel high screen, is a click.
     private const float ClickPixels = 14;
     private static readonly string[] NoteTags = { "MainNotes", "MarkerNotes" };
@@ -60,8 +62,28 @@ internal sealed class CalculatorItem : DeskItem
     private int _crankTurns;
     private float _tilt;
 
+    private readonly ClipboardDock _dock;
+
     public CalculatorItem(MelonLogger.Instance log, HandCard card)
-        : base(log) => _card = card;
+        : base(log)
+    {
+        _card = card;
+        _dock = new ClipboardDock(log);
+    }
+
+    /// <summary>Puts the clipboard on the right page while the calculator is up. Call after the game's animations.</summary>
+    public void LateUpdate()
+    {
+        // Held until the calculator has settled, so that the page doesn't ride along with it.
+        if (IsHeld && !IsMoving && _cardModel != null)
+        {
+            _dock.Hold(_cardModel.Root);
+        }
+        else
+        {
+            _dock.Release();
+        }
+    }
 
     public CrankMachine Machine => _machine;
 
@@ -75,12 +97,14 @@ internal sealed class CalculatorItem : DeskItem
 
     protected override float RestingSize => 1;
 
-    protected override Vector3 HeldPosition => new(0.055f, -0.055f, 0.44f);
+    protected override Vector3 HeldPosition => new(0.170f, -0.036f, 0.44f);
+
+    protected override float HeldSize => HeldScale;
 
     protected override (Vector3 Middle, Vector3 Size)? ClickBox => (new Vector3(0, 0.07f, -0.02f), new Vector3(0.42f, 0.16f, 0.20f));
 
     // Wide enough to lie behind the card too, so that the cursor changes over it.
-    protected override Vector3 ShieldSize => new(0.95f, 0.02f, 0.7f);
+    protected override Vector3 ShieldSize => new(0.95f / HeldScale, 0.02f, 0.7f / HeldScale);
 
     private enum DragKind
     {
@@ -139,9 +163,9 @@ internal sealed class CalculatorItem : DeskItem
         _model = new CalculatorModel(pageSpace, shapes);
         _cardModel = new CardModel(pageSpace, shapes);
         _shapes = shapes;
-        // At the left while held, where it was drawn. From the camera it is at -0.28, 0.026.
-        _cardModel.Root.localPosition = new Vector3(-0.2815f, 0.026f, 0.43f) - HeldPosition;
-        _cardModel.Root.localScale = Vector3.one * CardSize;
+        // At the left while held, where it was drawn. From the camera it is at -0.28, 0.026, whatever the item's size.
+        _cardModel.Root.localPosition = (new Vector3(-0.2815f, 0.026f, 0.43f) - HeldPosition) / HeldScale;
+        _cardModel.Root.localScale = Vector3.one * (CardSize / HeldScale);
         _cardModel.Root.gameObject.SetActive(false);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
         _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
@@ -299,6 +323,13 @@ internal sealed class CalculatorItem : DeskItem
         if (note != null)
         {
             _drag = new Drag { Kind = DragKind.Note, Start = screen, Text = note };
+            return;
+        }
+
+        // The rest of the clipboard's page is the game's to work.
+        if (_dock.IsDocked && TryFindOn(_cardModel!.Root, screen, out Vector2 onBook) &&
+            ClipboardDock.IsOnRightPage(onBook.x, onBook.y))
+        {
             return;
         }
 

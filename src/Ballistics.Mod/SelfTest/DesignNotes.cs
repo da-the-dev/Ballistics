@@ -17,7 +17,22 @@ internal static class DesignNotes
         foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<StudioEventEmitter>()))
         {
             StudioEventEmitter emitter = found.Cast<StudioEventEmitter>();
-            log.Msg($"SELFTEST sound: '{emitter.gameObject.name}' in '{Parents(emitter.transform)}'");
+            string path = EventName(emitter);
+            log.Msg($"SELFTEST sound: {path} | '{Parents(emitter.transform)}'");
+        }
+
+        foreach (UnityEngine.Object found in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<FMODOdometerTickEvents>()))
+        {
+            FMODOdometerTickEvents ticks = found.Cast<FMODOdometerTickEvents>();
+            for (int index = 0; index < ticks.tickEvents.Length; index++)
+            {
+                var called = ticks.tickEvents[index];
+                for (int call = 0; call < called.GetPersistentEventCount(); call++)
+                {
+                    UnityEngine.Object target = called.GetPersistentTarget(call);
+                    log.Msg($"SELFTEST tick: '{Parents(ticks.transform)}' calls {called.GetPersistentMethodName(call)} on '{(target == null ? "?" : target.name)}'");
+                }
+            }
         }
 
         NotepadSection notes = NotepadSection.ResolveByTag("MarkerNotes");
@@ -34,6 +49,20 @@ internal static class DesignNotes
 
         log.Msg($"SELFTEST clipboard: under '{Parents(top)}'");
         List(log, top, 0);
+    }
+
+    private static string EventName(StudioEventEmitter emitter)
+    {
+        try
+        {
+            RuntimeManager.GetEventDescription(emitter.EventReference.Guid).getPath(out string path);
+            return path;
+        }
+        // Some emitters in the game name events that its sound banks no longer have.
+        catch (Il2CppInterop.Runtime.Il2CppException)
+        {
+            return "(missing)";
+        }
     }
 
     private static string Parents(Transform transform)

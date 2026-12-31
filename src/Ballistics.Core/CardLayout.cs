@@ -26,6 +26,9 @@ public static class CardLayout
     public const double PointPixels = 26;
     public const double EdgePixels = 8;
 
+    // The book's right page, which holds the clipboard, starts just past the sheet.
+    public const double RightPageX = (2 * HalfWidth) + (6 * Pixel);
+
     private const double LineHalfHeight = 40 * Pixel;
 
     /// <summary>The boxes in the order of their sums.</summary>
@@ -47,7 +50,7 @@ public static class CardLayout
         {
             SheetField.Head => 358,
             SheetField.Range => 460,
-            SheetField.Cross => 368,
+            SheetField.Cross => 440,
             SheetField.Bearing => 500,
             _ => 358,
         };
