@@ -97,7 +97,11 @@ public class LayoutTests
     {
         foreach (SheetField field in CardLayout.Fields)
         {
-            Assert.True(CardLayout.BoxLeftPixels(field) + CardLayout.BoxWidthPixels(field) < 740, field.ToString());
+            double left = CardLayout.BoxLeftPixels(field);
+            Assert.True(left + CardLayout.BoxWidthPixels(field) < CardLayout.PageWidthPixels - 20, field.ToString());
+            // The sums are written on the left, and need this much room before their box.
+            Assert.True(left >= 560, field.ToString());
+            Assert.True(CardLayout.BoxLinePixels(field) + 40 < CardLayout.PageHeightPixels, field.ToString());
         }
     }
 }

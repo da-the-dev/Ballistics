@@ -22,6 +22,8 @@ internal sealed class SelfTestRunner
     private readonly BallisticsMelon _melon;
     private readonly NotebookItem _notebook;
     private readonly CalculatorItem _calculator;
+    private readonly HandBook _book;
+    private uint? _bookHold;
     private readonly HandCard _card;
     private readonly GuideItem _guide;
     private readonly WindWheelItem _wheel;
@@ -32,11 +34,12 @@ internal sealed class SelfTestRunner
     private int _failures;
     private float _nextStep = SecondsBeforeStart;
 
-    public SelfTestRunner(BallisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandCard card, GuideItem guide, WindWheelItem wheel, Station station, StoryDirector director, ReportUnit report)
+    public SelfTestRunner(BallisticsMelon melon, NotebookItem notebook, CalculatorItem calculator, HandBook book, HandCard card, GuideItem guide, WindWheelItem wheel, Station station, StoryDirector director, ReportUnit report)
     {
         _melon = melon;
         _notebook = notebook;
         _calculator = calculator;
+        _book = book;
         _card = card;
         _guide = guide;
         _wheel = wheel;
@@ -101,6 +104,17 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.5f, CheckPointers));
         _steps.Enqueue((0.1f, _calculator.PutBack));
         _steps.Enqueue((2, () => Check("The calculator goes back", !_calculator.IsHeld)));
+        _steps.Enqueue((0.1f, () => HoldBook(true, false)));
+        _steps.Enqueue((2, () => Screenshot("book-caps")));
+        _steps.Enqueue((0.5f, () => HoldBook(true, true)));
+        _steps.Enqueue((2, () => Screenshot("book-tab")));
+        _steps.Enqueue((0.5f, () => Check("A box can be typed in away from the desk", TypeOnTheBook())));
+        _steps.Enqueue((0.5f, () => HoldBook(false, false)));
+        _steps.Enqueue((0.5f, _book.LayOnMapForTest));
+        _steps.Enqueue((0.5f, LookAtMap));
+        _steps.Enqueue((1.5f, () => Screenshot("book-map")));
+        _steps.Enqueue((0.5f, () => UnityEngine.Object.Destroy(GameObject.Find("Desk camera"))));
+        _steps.Enqueue((0.5f, ReleaseBook));
         _steps.Enqueue((0.1f, _guide.PickUp));
         _steps.Enqueue((2, () => Screenshot("guide-1")));
         for (int sheet = 2; sheet <= 4; sheet++)
@@ -193,6 +207,15 @@ internal sealed class SelfTestRunner
         deskCamera.fieldOfView = 60;
         deskCamera.transform.position = new Vector3(-2.35f, 0.45f, -17.0f);
         deskCamera.transform.LookAt(new Vector3(-3.85f, -0.15f, -17.0f));
+    }
+
+    private void LookAtMap()
+    {
+        LookAtDesk();
+        Transform map = GameObject.Find("Tactical Map/Canvas/MapRoot").transform;
+        Transform eye = GameObject.Find("Desk camera").transform;
+        eye.position = map.position - (map.forward * 1.1f);
+        eye.rotation = Quaternion.LookRotation(map.forward, map.up);
     }
 
     private void PickUp()
@@ -299,14 +322,7 @@ internal sealed class SelfTestRunner
 
         TMP_LineInfo line = letters.lineInfo[letters.lineCount - 1];
         Vector3 onLine = new(text.rectTransform.rect.center.x, (line.ascender + line.descender) / 2, 0);
-        Camera camera = Camera.main;
-        Vector3 before = text.transform.position;
-        Vector3 wanted = camera.ViewportToWorldPoint(new Vector3(0.12f, 0.25f, 0.4f));
-        text.transform.position += wanted - text.transform.TransformPoint(onLine);
-        Vector2 screen = camera.WorldToScreenPoint(text.transform.TransformPoint(onLine));
-        _calculator.Press(screen);
-        _calculator.Release(screen);
-        text.transform.position = before;
+        _book.Press(Camera.main.WorldToScreenPoint(text.transform.TransformPoint(onLine)));
         Check($"A clicked measurement goes on the card: {_card.RangeText}, {_card.BearingText}", _card.RangeText == "10.15 km" && _card.BearingText == "87.3");
         Check("The calculator stays up after a click on the clipboard", _calculator.IsHeld);
     }
@@ -326,18 +342,18 @@ internal sealed class SelfTestRunner
     {
         _card.TakeWind(new WindShares(0.9, 0.6));
         ClickSheet(CardLayout.X(100), CardLayout.LineY(SheetField.Head));
-        Check($"A click on a line starts typing: {_calculator.Entry.Field}", _calculator.Entry.Field == SheetField.Head);
+        Check($"A click on a line starts typing: {_book.Entry.Field}", _book.Entry.Field == SheetField.Head);
         TypeText("97");
         ClickSheet(CardLayout.X(100), CardLayout.LineY(SheetField.Range));
         Check($"The next click writes it down: {_card.HeadAnswer}", _card.HeadAnswer == 97);
         TypeText("1015");
-        Check($"The figures fill the box from the right: '{_calculator.Entry.Cells}'", _calculator.Entry.Cells == "1015");
+        Check($"The figures fill the box from the right: '{_book.Entry.Cells}'", _book.Entry.Cells == "1015");
     }
 
     private void FinishTyping()
     {
         ClickSheet(0, CardLayout.Y(112));
-        Check($"A typed range is written: {_card.RangeText}", _card.NewRange == 10.15 && _calculator.Entry.Field == SheetField.None);
+        Check($"A typed range is written: {_card.RangeText}", _card.NewRange == 10.15 && _book.Entry.Field == SheetField.None);
     }
 
     // Fills the other boxes, leaving the elevation to the machine.
@@ -345,26 +361,48 @@ internal sealed class SelfTestRunner
     {
         ClickSheet(0, CardLayout.LineY(SheetField.Cross));
         TypeText("28");
-        _calculator.PressEnter();
+        _book.PressEnter();
         ClickSheet(0, CardLayout.LineY(SheetField.Bearing));
         TypeText("873");
-        _calculator.PressEnter();
+        _book.PressEnter();
         Check($"Cross and bearing are written: {_card.CrossAnswer}, {_card.BearingText}", _card.CrossAnswer == 0.28 && _card.BearingText == "87.3");
+    }
+
+    private bool TypeOnTheBook()
+    {
+        ClickSheet(0, CardLayout.LineY(SheetField.Head));
+        bool isTyping = _book.Entry.Field == SheetField.Head;
+        _book.Entry.Cancel();
+        return isTyping;
     }
 
     private void TypeText(string text)
     {
         foreach (char letter in text)
         {
-            _calculator.Entry.Type(letter);
+            _book.Entry.Type(letter);
         }
     }
 
-    private void ClickSheet(double x, double y)
+    private void ClickSheet(double x, double y) => _book.Press(_book.ScreenPointOnSheet(x, y));
+
+    // Holds the clipboard as a player's keys would, for a picture of the book there.
+    private void HoldBook(bool isRaised, bool isFocused)
     {
-        Vector2 screen = _calculator.ScreenPointOnCard(x, y);
-        _calculator.Press(screen);
-        _calculator.Release(screen);
+        ClipboardStateController controller = NotepadSection.ResolveByTag("MainNotes").TargetText
+            .GetComponentInParent<ClipboardStateController>();
+        ReleaseBook();
+        _bookHold = controller.PushOverrideState(isRaised, isFocused, false, 1000);
+    }
+
+    private void ReleaseBook()
+    {
+        if (_bookHold != null)
+        {
+            NotepadSection.ResolveByTag("MainNotes").TargetText.GetComponentInParent<ClipboardStateController>()
+                .CancelOverride(_bookHold.Value);
+            _bookHold = null;
+        }
     }
 
     private void ClickAt(Point3 point)

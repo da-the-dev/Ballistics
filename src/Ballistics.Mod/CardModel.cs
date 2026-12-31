@@ -6,8 +6,8 @@ using UnityEngine;
 namespace Ballistics.Mod;
 
 /// <summary>
-/// The fire mission worksheet, shown beside the calculator: the numbers looked up, the sums in the order to work them,
-/// and somewhere to write each answer. Places are in <see cref="CardLayout"/>'s drawing pixels.
+/// The fire mission worksheet, the left page of the hand book: the numbers looked up, the sums in the order to work
+/// them, and somewhere to write each answer. Places are in <see cref="CardLayout"/>'s units.
 /// </summary>
 internal sealed class CardModel
 {
@@ -17,7 +17,6 @@ internal sealed class CardModel
     private static readonly Color Pencil = new(0.10f, 0.13f, 0.34f);
     private static readonly Color RedPencil = new(0.62f, 0.12f, 0.08f);
     private static readonly Color Faint = new(0.34f, 0.29f, 0.21f);
-    private static readonly Color Leather = new(0.22f, 0.07f, 0.05f);
     private static readonly Color Hover = new(0.93f, 0.68f, 0.18f);
 
     /// <summary>One box to type in: a cell for each figure, and its two frames.</summary>
@@ -32,9 +31,10 @@ internal sealed class CardModel
         public GameObject Under { get; init; } = null!;
     }
 
-    private const float Left = 58;
-    private const float Heading = 34;
-    private const float Value = 46;
+    private const float Left = 40;
+    private const float Indent = 230;
+    private const float Heading = 30;
+    private const float Value = 42;
 
     private readonly Shapes _shapes;
     private readonly TMP_FontAsset? _handwriting;
@@ -67,83 +67,66 @@ internal sealed class CardModel
         _handwriting = Shapes.FindFont("HandWritingbd SDF");
         Root = Shapes.Child("Card", parent);
         const float half = (float)CardLayout.HalfWidth;
-        // The book's cover, and the right page under the clipboard.
-        float cover = 20 * (float)CardLayout.Pixel;
-        float right = (float)CardLayout.RightPageX;
-        shapes.Box(
-            "Cover",
-            Root,
-            Leather,
-            new Vector3(-half - cover, (float)CardLayout.Bottom - cover, 0.012f),
-            new Vector3(right + half + cover, (float)CardLayout.Top + cover, 0.014f));
-        shapes.Box(
-            "Right page",
-            Root,
-            shapes.Paper(Paper),
-            new Vector3(right - half, (float)CardLayout.Bottom, 0.010f),
-            new Vector3(right + half, (float)CardLayout.Top, 0.012f));
         shapes.Box(
             "Paper",
             Root,
             shapes.Paper(Paper),
             new Vector3(-half, (float)CardLayout.Bottom, 0),
-            new Vector3(half, (float)CardLayout.Top, 0.0008f));
+            new Vector3(half, (float)CardLayout.Top, 0.002f));
 
-        TextMeshPro title = shapes.Label("Title", Root, Print, "FIRE MISSION", Size(52));
-        title.transform.localPosition = At(400, 112);
-        Rule(158, 5);
-        Printed("SHELL", Left, 204, Heading);
-        _shell = Written(198, 204);
-        Printed("CHARGE", 348, 204, Heading);
-        _charge = Written(508, 204);
+        TextMeshPro title = shapes.Label("Title", Root, Print, "FIRE MISSION", Size(50));
+        title.transform.localPosition = At(450, 58);
+        Rule(98, 5);
+        Printed("SHELL", Left, 140, Heading);
+        _shell = Written(160, 138);
+        Printed("CHARGE", 290, 140, Heading);
+        _charge = Written(430, 138);
 
-        Section("A", "MAP  (click a map line)", 260);
-        Printed("RANGE", Left, 322, Heading);
-        _mapRange = Written(188, 322);
-        Printed("BEARING", 420, 322, Heading);
-        _mapBearing = Written(598, 322);
+        Section("A", "MAP", 218);
+        Printed("RANGE", Indent, 218, Heading);
+        _mapRange = Written(345, 216);
+        Printed("BEARING", 540, 218, Heading);
+        _mapBearing = Written(690, 216);
 
-        Section("B", "BOOK  (click the row)", 420);
-        Printed("ROW", Left, 482, Heading);
-        _row = Written(136, 482);
-        Printed("ELEV", 308, 482, Heading);
-        _rowElevation = Written(402, 482);
-        Printed("GAP", 558, 482, Heading);
-        _gap = Written(638, 482);
-        Printed("HEAD", Left, 548, Heading);
-        _tableHead = Written(168, 548);
-        Printed("CROSS", 408, 548, Heading);
-        _tableCross = Written(538, 548);
+        Section("B", "BOOK", 298);
+        _row = Written(Indent, 296);
+        Printed("ELEV", 385, 298, Heading);
+        _rowElevation = Written(475, 296);
+        Printed("GAP", 630, 298, Heading);
+        _gap = Written(705, 296);
+        Printed("HEAD", Indent, 352, Heading);
+        _tableHead = Written(330, 350);
+        Printed("CROSS", 540, 352, Heading);
+        _tableCross = Written(660, 350);
 
-        Section("C", "WIND  (click the wheel)", 646);
-        Printed("HEAD TIMES", Left, 708, 30);
-        _headTimes = Written(292, 708);
-        Printed("CROSS TIMES", 408, 708, 30);
-        _crossTimes = Written(652, 708);
+        Section("C", "WIND", 432);
+        Printed("HEAD x", Indent, 432, Heading);
+        _headTimes = Written(360, 430);
+        Printed("CROSS x", 540, 432, Heading);
+        _crossTimes = Written(690, 430);
 
-        Section("1", "HEAD: metres of range", 806);
-        _headSum = Written(Left, 870);
+        Section("1", "HEAD, metres of range", 512);
+        _headSum = Written(96, 578);
         AddBox(SheetField.Head);
-        Printed("m", 528, 870, Heading);
+        Printed("m", 760, 580, Heading);
 
-        Section("2", "NEW RANGE, km", 968);
-        _rangeSum = Written(Left, 1032, 40);
+        Section("2", "NEW RANGE, km", 668);
+        _rangeSum = Written(96, 734);
         AddBox(SheetField.Range);
 
-        Section("3", "CROSS: degrees to turn", 1130);
-        _crossSum = Written(Left, 1194);
+        Section("3", "CROSS, degrees to turn", 824);
+        _crossSum = Written(96, 890);
         AddBox(SheetField.Cross);
-        _crossSide = Printed("", 630, 1194, 30);
+        _crossSide = Printed("", 752, 892, 28);
 
-        Section("4", "NEW BEARING", 1292);
-        _bearingSum = Written(Left, 1356, 34);
+        Section("4", "NEW BEARING", 980);
+        _bearingSum = Written(96, 1046, 38);
         AddBox(SheetField.Bearing);
-        _earth = Written(Left, 1414, 28);
+        _earth = Written(96, 1094, 26);
         _earth.color = Print;
 
-        Section("5", "ELEVATION, on the machine", 1500);
-        _elevationSum = Written(Left, 1564, 40);
-        Printed("ELEVATION", Left, 1642, 38);
+        Section("5", "ELEVATION, on the machine", 1140);
+        _elevationSum = Written(96, 1210, 32);
         AddBox(SheetField.Elevation);
 
         foreach (SheetStep step in Enum.GetValues<SheetStep>())
@@ -154,9 +137,9 @@ internal sealed class CardModel
             }
         }
 
-        Strike(64, 700, 708);
-        Strike(64, 510, 870);
-        Strike(64, 530, 1194);
+        Strike(96, 800, 432);
+        Strike(96, 540, 578);
+        Strike(96, 560, 890);
     }
 
     public Transform Root { get; }
@@ -259,11 +242,11 @@ internal sealed class CardModel
     // A ruled line, then the step's letter or number on a red tab, which reads in the bunker's poor light.
     private void Section(string mark, string words, float y)
     {
-        Rule(y - 34, 2);
-        Fill(RedPencil, Left - 4, y - 24, Left + 36, y + 24, -0.0003f);
-        TextMeshPro letter = _shapes.Label(mark, Root, Paper, mark, Size(40));
-        letter.transform.localPosition = At(Left + 16, y, -0.0008f);
-        Printed(words, 116, y, Heading);
+        Rule(y - 40, 2);
+        Fill(RedPencil, Left, y - 22, Left + 40, y + 22, -0.0003f);
+        TextMeshPro letter = _shapes.Label(mark, Root, Paper, mark, Size(34));
+        letter.transform.localPosition = At(Left + 20, y, -0.0008f);
+        Printed(words, 96, y, Heading);
     }
 
     private void AddBox(SheetField field)
@@ -304,9 +287,9 @@ internal sealed class CardModel
     {
         (double top, double bottom) = CardLayout.Bracket(step);
         Transform bracket = Shapes.Child("Next", Root);
-        _shapes.Box("Stroke", bracket, RedPencil, At(32, (float)bottom, -0.0008f), At(42, (float)top, -0.0004f));
-        _shapes.Box("Top", bracket, RedPencil, At(32, (float)top + 10, -0.0008f), At(52, (float)top, -0.0004f));
-        _shapes.Box("Foot", bracket, RedPencil, At(32, (float)bottom, -0.0008f), At(52, (float)bottom - 10, -0.0004f));
+        _shapes.Box("Stroke", bracket, RedPencil, At(12, (float)bottom, -0.0008f), At(21, (float)top, -0.0004f));
+        _shapes.Box("Top", bracket, RedPencil, At(12, (float)top + 9, -0.0008f), At(32, (float)top, -0.0004f));
+        _shapes.Box("Foot", bracket, RedPencil, At(12, (float)bottom, -0.0008f), At(32, (float)bottom - 9, -0.0004f));
         return bracket.gameObject;
     }
 
@@ -317,7 +300,7 @@ internal sealed class CardModel
 
     private void Rule(float y, float thickness)
     {
-        Fill(Print, Left - 6, y - (thickness / 2), 742, y + (thickness / 2), -0.0002f);
+        Fill(Print, Left, y - (thickness / 2), (float)CardLayout.PageWidthPixels - Left, y + (thickness / 2), -0.0002f);
     }
 
     private void Strike(float left, float right, float y)

@@ -21,6 +21,7 @@ public sealed class BallisticsMelon : MelonMod
     private readonly HandCard _card = new();
     private NotebookItem? _notebook;
     private CalculatorItem? _calculator;
+    private HandBook? _handBook;
     private GuideItem? _guide;
     private WindWheelItem? _wheel;
     private Station? _station;
@@ -117,7 +118,8 @@ public sealed class BallisticsMelon : MelonMod
         _patched = true;
         GameState.Log = LoggerInstance;
         _notebook = new NotebookItem(LoggerInstance, _card);
-        _calculator = new CalculatorItem(LoggerInstance, _card);
+        _handBook = new HandBook(LoggerInstance, _card);
+        _calculator = new CalculatorItem(LoggerInstance, _card, _handBook);
         _guide = new GuideItem(LoggerInstance);
         _wheel = new WindWheelItem(LoggerInstance, _card);
         _station = new Station(LoggerInstance);
@@ -127,12 +129,13 @@ public sealed class BallisticsMelon : MelonMod
         GameState.Orders = _orders;
         ApplySettings();
 #if SELFTEST
-        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _card, _guide, _wheel, _station, _director, _report);
+        _selfTest = new SelfTest.SelfTestRunner(this, _notebook, _calculator, _handBook, _card, _guide, _wheel, _station, _director, _report);
 #endif
         LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Air effect: {GameState.AirEffect}.");
     }
 
-    public override void OnLateUpdate() => _calculator?.LateUpdate();
+    public override void OnLateUpdate() =>
+        _handBook?.Place(_calculator != null && _calculator.IsHeld);
 
     public override void OnUpdate()
     {
@@ -170,6 +173,8 @@ public sealed class BallisticsMelon : MelonMod
         isAvailable = true;
 #endif
         _notebook!.Update(isAvailable);
+        // Before the calculator, which leaves clicks on the book alone.
+        _handBook!.Update(isAvailable);
         _calculator!.Update(isAvailable);
         _guide!.Update(isAvailable);
         _wheel!.Update(isAvailable);
