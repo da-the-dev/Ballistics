@@ -57,7 +57,6 @@ internal sealed class HandBook
     private readonly MelonLogger.Instance _log;
     private readonly HandCard _card;
     private readonly SheetEntry _entry = new();
-    private readonly Thought _thought = new();
 
     private ClipboardStateController? _controller;
     // The controller's object is animated, so ours moves the one above it.
@@ -117,14 +116,10 @@ internal sealed class HandBook
     /// <summary>True while it lies on the map station.</summary>
     public bool IsSetDown => _spot != null;
 
-    /// <summary>The player thinks of it, having gone to work without it.</summary>
-    public void MissIt() => _thought.Show("I need my book to write notes down...");
-
     /// <summary>Call every frame.</summary>
     /// <param name="isAvailable">True while a mission runs.</param>
     public void Update(bool isAvailable)
     {
-        _thought.Update();
         if (!isAvailable)
         {
             Remove();

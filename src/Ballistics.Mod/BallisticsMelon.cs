@@ -23,6 +23,7 @@ public sealed class BallisticsMelon : MelonMod
     private NotebookItem? _notebook;
     private CalculatorItem? _calculator;
     private HandBook? _handBook;
+    private SoundList? _sounds;
     private GuideItem? _guide;
     private WindWheelItem? _wheel;
     private Station? _station;
@@ -123,7 +124,7 @@ public sealed class BallisticsMelon : MelonMod
         _calculator = new CalculatorItem(LoggerInstance, _card, _handBook);
         _guide = new GuideItem(LoggerInstance);
         _wheel = new WindWheelItem(LoggerInstance, _card);
-        _station = new Station(LoggerInstance, _handBook);
+        _station = new Station(LoggerInstance);
         _director = new StoryDirector();
         _report = new ReportUnit(LoggerInstance);
         _orders = new OrdersPrinter(LoggerInstance);
@@ -170,6 +171,9 @@ public sealed class BallisticsMelon : MelonMod
                 _notebook!.Refresh();
             }
         }
+
+        _sounds ??= new SoundList(LoggerInstance);
+        _sounds.Update();
 
 #if SELFTEST
         _selfTest?.Update();

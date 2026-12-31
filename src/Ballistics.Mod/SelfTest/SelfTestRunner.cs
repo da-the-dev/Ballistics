@@ -122,9 +122,10 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, () => Check("The book lies on the map station", _book.IsSetDown)));
         _steps.Enqueue((0.5f, () => UnityEngine.Object.Destroy(GameObject.Find("Desk camera"))));
         _steps.Enqueue((0.5f, _calculator.PickUp));
-        _steps.Enqueue((1, () => Check("Without the book the calculator stays on the desk", !_calculator.IsHeld)));
-        _steps.Enqueue((0.1f, () => Screenshot("thought")));
-        _steps.Enqueue((0.5f, _book.PickBackUp));
+        _steps.Enqueue((2, () => Check("Without the book the calculator still comes up", _calculator.IsHeld)));
+        _steps.Enqueue((0.1f, () => Screenshot("desk-alone")));
+        _steps.Enqueue((0.5f, _calculator.PutBack));
+        _steps.Enqueue((2, _book.PickBackUp));
         _steps.Enqueue((0.5f, ReleaseBook));
         _steps.Enqueue((0.1f, _guide.PickUp));
         _steps.Enqueue((2, () => Screenshot("guide-1")));

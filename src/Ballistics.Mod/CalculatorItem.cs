@@ -28,6 +28,10 @@ internal sealed class CalculatorItem : DeskItem
     private const float AwayHeight = -0.135f;
     private const float HeldDistance = 0.44f;
     private const float ViewsPerSecond = 4;
+    // With the book left on the map there is nothing to make room for, and the machine is held as it used to be: full
+    // size, a little right of the middle.
+    private const float AloneRight = 0.055f;
+    private const float AloneUp = -0.055f;
     // A press that moves less than this many pixels, on a 1964 pixel high screen, is a click.
     private const float ClickPixels = 14;
     private readonly HandCard _card;
@@ -130,18 +134,6 @@ internal sealed class CalculatorItem : DeskItem
         Animate();
     }
 
-    /// <summary>The desk is no use without the book to write in, which is said if it lies on the map.</summary>
-    public override void PickUp()
-    {
-        if (_book.IsSetDown)
-        {
-            _book.MissIt();
-            return;
-        }
-
-        base.PickUp();
-    }
-
     public override void PutBack()
     {
         _drag = null;
@@ -206,8 +198,8 @@ internal sealed class CalculatorItem : DeskItem
 
     private void ChooseView()
     {
-        // Each time it is picked up, the machine comes first.
-        if (!IsHeld)
+        // Each time it is picked up, the machine comes first, and without the book it is all there is.
+        if (!IsHeld || _book.IsSetDown)
         {
             View = DeskView.Machine;
         }
@@ -221,18 +213,23 @@ internal sealed class CalculatorItem : DeskItem
 #endif
     }
 
-    // Holds the machine lower while the book is forward.
+    // Holds the machine lower while the book is forward, or as it was before the book if that is elsewhere.
     private void Lower()
     {
         _forward = IsHeld
             ? Mathf.MoveTowards(_forward, View == DeskView.Machine ? 1 : 0, ViewsPerSecond * Time.unscaledDeltaTime)
             : 1;
+        bool isAlone = IsHeld && _book.IsSetDown;
         Transform pageSpace = _model!.Root.parent;
         Camera? camera = Eye;
-        float down = (1 - _forward) * (ForwardHeight - AwayHeight) * ScreenHeight;
-        _model.Root.localPosition = camera == null || down == 0
+        float right = isAlone ? AloneRight : 0;
+        float up = isAlone
+            ? AloneUp - HeldPosition.y
+            : -(1 - _forward) * (ForwardHeight - AwayHeight) * ScreenHeight;
+        _model.Root.localScale = Vector3.one * (isAlone ? 1 / HeldScale : 1);
+        _model.Root.localPosition = camera == null || (up == 0 && right == 0)
             ? Vector3.zero
-            : pageSpace.InverseTransformVector(camera.transform.up * -down);
+            : pageSpace.InverseTransformVector((camera.transform.up * up) + (camera.transform.right * right));
     }
 
     private void HandleMouse()
