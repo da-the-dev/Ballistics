@@ -11,6 +11,7 @@ namespace Ballistics.Mod;
 /// <summary>
 /// The book that takes the clipboard's place. The game's clipboard stays and is its right page, so notes and printed
 /// cards work as before, and the fire mission is on a left page of ours. Caps Lock holds it up, Tab brings it close,
+/// Dragged by its cover onto the map station, it stays there until it is dragged off again.
 /// </summary>
 internal sealed class HandBook
 {
@@ -27,6 +28,12 @@ internal sealed class HandBook
     private const float DeskFarMiddle = 0.75f;
     private const float ViewsPerSecond = 4;
     private const float Cover = 24;
+    // The width of the open book on the map station, in metres, and how far off the player can set it down from.
+    private const float TableWidth = 0.55f;
+    private const float Reach = 4;
+    // Let go this low on the screen and the book is back in the hand, however much of the map is behind it.
+    private const float HandHeight = 0.12f;
+    private const string Table = "Tactical Map/Draggable Surface";
     private const string Dial = "event:/Odometer_dials/odometerDials_play";
 
     private static readonly Color Leather = new(0.22f, 0.07f, 0.05f);
@@ -68,6 +75,16 @@ internal sealed class HandBook
     private float _near;
     private DynamicCursorManager? _cursor;
     private bool _wasPressed;
+    private BoxCollider? _table;
+    // Where the book's spine lies on the map station and which way its top points, in the station's own space. Null
+    // while the book is in the hand.
+    private Vector3? _spot;
+    private Vector3 _spotUp;
+    private bool _isDragging;
+    // From where the cursor took hold of it to its spine.
+    private Vector3 _grip;
+    private StudioEventEmitter? _grab;
+    private StudioEventEmitter? _drop;
     private float _nextBuild;
 
     public HandBook(MelonLogger.Instance log, HandCard card)
@@ -80,6 +97,9 @@ internal sealed class HandBook
     public SheetEntry Entry => _entry;
 
     public bool IsBuilt => _book != null;
+
+    /// <summary>True while it lies on the map station.</summary>
+    public bool IsSetDown => _spot != null;
 
     /// <summary>Call every frame.</summary>
     /// <param name="isAvailable">True while a mission runs.</param>
@@ -102,8 +122,8 @@ internal sealed class HandBook
             return;
         }
 
-        Vector2? cursor = ReadCursor(out bool isClick);
-        HandleMouse(cursor, isClick);
+        Vector2? cursor = ReadCursor(out bool isClick, out bool isPressed);
+        HandleMouse(cursor, isClick, isPressed);
         HandleTyping();
         SheetField hovered = cursor == null ? SheetField.None : SheetAt(cursor.Value).Field;
         _sheet!.Show(_card, GameState.Conditions, _entry, hovered);
@@ -124,9 +144,18 @@ internal sealed class HandBook
             return;
         }
 
+        // A book left on the map is not at the desk.
+        isAtDesk &= _spot == null;
         HoldForDesk(isAtDesk);
         Restore();
         Camera camera = Camera.main;
+        if (_spot != null && camera != null)
+        {
+            _desk = 0;
+            Lie();
+            return;
+        }
+
         if (_controller.GetEffectiveState().hidden || camera == null)
         {
             _desk = 0;
@@ -165,16 +194,19 @@ internal sealed class HandBook
         return 2 * away * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2) * height / _pageHeight;
     }
 
-    /// <summary>True where the cursor is on either page, so that nothing behind the book takes the click.</summary>
-    public bool IsUnder(Vector2 screen)
+    /// <summary>True where the cursor is on the book, so that nothing behind it takes the click.</summary>
+    public bool IsUnder(Vector2 screen) => IsWithin(screen, Cover * 3 * CardLayout.Pixel);
+
+    // Within this far of the two pages.
+    private bool IsWithin(Vector2 screen, double margin)
     {
         if (_book == null || !TryFind(_sheet!.Root, screen, out Vector2 point))
         {
             return false;
         }
 
-        double right = CardLayout.HalfWidth * 3;
-        return point.x >= -CardLayout.HalfWidth && point.x <= right && Math.Abs(point.y) <= CardLayout.Top;
+        return point.x >= -CardLayout.HalfWidth - margin && point.x <= (CardLayout.HalfWidth * 3) + margin &&
+            Math.Abs(point.y) <= CardLayout.Top + margin;
     }
 
     /// <summary>The mouse button went down here.</summary>
@@ -223,7 +255,6 @@ internal sealed class HandBook
         }
 
         _log.Msg($"Printed your card: {_card.ShellText}, charge {_card.ChargeText}, {_card.ElevationText} degrees.");
-        SurfaceList.Write(_log, "after printing a card");
     }
 
     /// <summary>Where a point of the fire mission is on screen. The self-test clicks there.</summary>
@@ -255,7 +286,24 @@ internal sealed class HandBook
         }
 
         _book = null;
+        _spot = null;
+        _isDragging = false;
+        _table = null;
     }
+
+#if SELFTEST
+    /// <summary>Sets it down in the middle of the map station, for a picture. The menu's camera never looks there.</summary>
+    public void SetDownForTest()
+    {
+        if (FindTable())
+        {
+            _spot = _table!.center;
+            _spotUp = _table.transform.InverseTransformDirection(Vector3.forward);
+        }
+    }
+
+    public void PickBackUp() => _spot = null;
+#endif
 
     private void Build()
     {
@@ -342,6 +390,13 @@ internal sealed class HandBook
             _book.layer = cursorBlocker.gameObject.layer;
         }
 
+        // Another behind the whole cover, so that no map piece is picked up through its edge.
+        BoxCollider cover = _book.AddComponent<BoxCollider>();
+        cover.center = new Vector3(-half, 0, 0.007f);
+        cover.size = new Vector3((pageWidth + edge) * 2, top * 2, 0.002f);
+        _grab = CalculatorItem.CopySound("SFX_grab", root);
+        _drop = CalculatorItem.CopySound("SFX_release", root);
+
         UnityEngine.Object.Destroy(template);
         if (_board != null)
         {
@@ -388,9 +443,10 @@ internal sealed class HandBook
         _mount.position += place - _notepad.position;
     }
 
-    private Vector2? ReadCursor(out bool isClick)
+    private Vector2? ReadCursor(out bool isClick, out bool isPressed)
     {
         isClick = false;
+        isPressed = false;
         if (_cursor == null)
         {
             _cursor = UnityEngine.Object.FindFirstObjectByType<DynamicCursorManager>();
@@ -401,21 +457,139 @@ internal sealed class HandBook
             return null;
         }
 
-        bool isPressed = _cursor._clickPressed;
+        isPressed = _cursor._clickPressed;
         isClick = isPressed && !_wasPressed;
         _wasPressed = isPressed;
         return TeleprinterLineRangeSelector3D.GetCursorScreenPositionFromManager(_cursor);
     }
 
-    private void HandleMouse(Vector2? cursor, bool isClick)
+    private void HandleMouse(Vector2? cursor, bool isClick, bool isPressed)
     {
-        if (cursor == null || !isClick)
+        if (cursor == null)
+        {
+            _isDragging = false;
+            return;
+        }
+
+        if (_isDragging)
+        {
+            Drag(cursor.Value, isPressed);
+            return;
+        }
+
+        if (!isClick)
         {
             return;
         }
 
+        // The cover round the pages is what it is carried by.
+        if (IsWithin(cursor.Value, Cover * 3 * CardLayout.Pixel) && !IsWithin(cursor.Value, 0))
+        {
+            Grab(cursor.Value);
+            return;
+        }
 
         Press(cursor.Value);
+    }
+
+    private void Grab(Vector2 screen)
+    {
+        _entry.Commit(_card);
+        if (!FindTable())
+        {
+            return;
+        }
+
+        _grip = _spot != null && TryMeetTable(screen, out Vector3 point) ? _spot.Value - point : Vector3.zero;
+        _isDragging = true;
+        Play(_grab);
+    }
+
+    // Over the map it lies where the cursor is, and elsewhere it is in the hand.
+    private void Drag(Vector2 screen, bool isPressed)
+    {
+        Camera camera = Camera.main;
+        bool isOverHand = !isPressed && screen.y < Screen.height * HandHeight;
+        if (camera == null || isOverHand || !TryMeetTable(screen, out Vector3 point))
+        {
+            _spot = null;
+        }
+        else
+        {
+            _spot = point + _grip;
+            // Its top points away from whoever puts it there.
+            Transform table = _table!.transform;
+            _spotUp = table.InverseTransformDirection(Vector3.ProjectOnPlane(camera.transform.up, table.forward).normalized);
+        }
+
+        if (!isPressed)
+        {
+            _isDragging = false;
+            Play(_drop);
+        }
+    }
+
+    private bool FindTable()
+    {
+        if (_table == null)
+        {
+            GameObject found = GameObject.Find(Table);
+            _table = found == null ? null : found.GetComponent<BoxCollider>();
+            if (_table == null)
+            {
+                GameProps.Note("the map station's surface");
+            }
+        }
+
+        return _table != null;
+    }
+
+    // Where the cursor meets the map station, in its own space. False off its edges or out of reach.
+    private bool TryMeetTable(Vector2 screen, out Vector3 local)
+    {
+        local = Vector3.zero;
+        Camera camera = Camera.main;
+        if (camera == null || _table == null)
+        {
+            return false;
+        }
+
+        Transform table = _table.transform;
+        Ray ray = new(camera.transform.position, camera.ScreenPointToRay(screen).direction);
+        Plane plane = new(table.forward, table.position);
+        if (!plane.Raycast(ray, out float distance) || distance > Reach)
+        {
+            return false;
+        }
+
+        local = table.InverseTransformPoint(ray.GetPoint(distance));
+        Vector3 away = local - _table.center;
+        return Math.Abs(away.x) <= _table.size.x / 2 && Math.Abs(away.y) <= _table.size.y / 2;
+    }
+
+    private void Lie()
+    {
+        if (!FindTable())
+        {
+            _spot = null;
+            return;
+        }
+
+        Transform table = _table!.transform;
+        Quaternion flat = Quaternion.LookRotation(table.forward, table.TransformDirection(_spotUp));
+        float times = TableWidth / (2 * _pageWidth);
+        // Just clear of the map, and the spine is the spot, with the right page's middle half a page from it.
+        Vector3 place = table.TransformPoint(_spot!.Value) - (table.forward * 0.015f) +
+            (flat * Vector3.right * (_pageWidth * times / 2));
+        Move(place, flat, times);
+    }
+
+    private static void Play(StudioEventEmitter? sound)
+    {
+        if (sound != null)
+        {
+            sound.Play();
+        }
     }
 
     private void HandleTyping()

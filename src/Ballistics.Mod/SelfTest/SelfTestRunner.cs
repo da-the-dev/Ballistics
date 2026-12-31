@@ -50,15 +50,6 @@ internal sealed class SelfTestRunner
 
         // Each step waits for the seconds before it, so that animations can finish.
         _steps.Enqueue((0, Run));
-        // With this file there, only what the card drag is built from is listed, which takes a minute.
-        if (File.Exists(Path.Combine(MelonEnvironment.UserDataDirectory, "Ballistics", "surfaces")))
-        {
-            _steps.Enqueue((1, FillCardFromBook));
-            _steps.Enqueue((1, PrintACard));
-            _steps.Enqueue((3, () => SurfaceList.Write(_log, "in the test")));
-            return;
-        }
-
         _steps.Enqueue((1, PickUp));
         _steps.Enqueue((2, () => Check("The first time, the book is picked up closed", _notebook.IsHeld && !_notebook.IsOpen)));
         _steps.Enqueue((0.1f, () => Screenshot("closed")));
@@ -124,6 +115,13 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.5f, () => HoldBook(true, true)));
         _steps.Enqueue((2, () => Screenshot("book-tab")));
         _steps.Enqueue((0.5f, () => Check("A box can be typed in away from the desk", TypeOnTheBook())));
+        _steps.Enqueue((0.5f, () => HoldBook(false, false)));
+        _steps.Enqueue((0.5f, _book.SetDownForTest));
+        _steps.Enqueue((0.5f, LookAtMap));
+        _steps.Enqueue((1.5f, () => Screenshot("book-table")));
+        _steps.Enqueue((0.1f, () => Check("The book lies on the map station", _book.IsSetDown)));
+        _steps.Enqueue((0.5f, () => UnityEngine.Object.Destroy(GameObject.Find("Desk camera"))));
+        _steps.Enqueue((0.5f, _book.PickBackUp));
         _steps.Enqueue((0.5f, ReleaseBook));
         _steps.Enqueue((0.1f, _guide.PickUp));
         _steps.Enqueue((2, () => Screenshot("guide-1")));
@@ -227,10 +225,13 @@ internal sealed class SelfTestRunner
         deskCamera.transform.LookAt(new Vector3(-3.85f, -0.15f, -17.0f));
     }
 
-    private void PrintACard()
+    private void LookAtMap()
     {
-        _card.WriteElevation(17.52);
-        Check("A card is printed", CardPrinter.Print(_card) != null);
+        LookAtDesk();
+        Transform surface = GameObject.Find("Tactical Map/Draggable Surface").transform;
+        Transform eye = GameObject.Find("Desk camera").transform;
+        eye.position = surface.position - (surface.forward * 1.2f);
+        eye.rotation = Quaternion.LookRotation(surface.forward, Vector3.forward);
     }
 
     private void PickUp()

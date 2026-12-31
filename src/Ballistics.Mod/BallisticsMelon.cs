@@ -23,7 +23,6 @@ public sealed class BallisticsMelon : MelonMod
     private NotebookItem? _notebook;
     private CalculatorItem? _calculator;
     private HandBook? _handBook;
-    private float? _listSurfacesAt;
     private GuideItem? _guide;
     private WindWheelItem? _wheel;
     private Station? _station;
@@ -162,7 +161,6 @@ public sealed class BallisticsMelon : MelonMod
                 _cardMission = GameState.Mission;
                 _card.Clear();
                 ShotLog.Clear();
-                _listSurfacesAt = Time.unscaledTime + 10;
             }
 
             Conditions weather = GameState.Conditions;
@@ -171,12 +169,6 @@ public sealed class BallisticsMelon : MelonMod
                 _printedWeather = weather;
                 _notebook!.Refresh();
             }
-        }
-
-        if (_listSurfacesAt != null && Time.unscaledTime >= _listSurfacesAt && GameState.Mission.Length > 0)
-        {
-            _listSurfacesAt = null;
-            SurfaceList.Write(LoggerInstance, "in " + GameState.Mission);
         }
 
 #if SELFTEST
