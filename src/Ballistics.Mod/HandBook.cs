@@ -17,14 +17,16 @@ internal sealed class HandBook
     // Long enough for any stay at the desk. The hold is cancelled on the way out.
     private const float HoldSeconds = 100000;
     // How much of the screen's height a page takes, and at the desk where its middle is, from the bottom.
-    private const float CloseHeight = 0.9f;
+    private const float CloseHeight = 0.76f;
+    // The game brings its clipboard up square to the eye, this far away, from a turn of about this many degrees.
+    private const float FocusedDistance = 0.07f;
+    private const float UnfocusedDegrees = 25;
     private const float DeskNearHeight = 0.84f;
     private const float DeskNearMiddle = 0.55f;
     private const float DeskFarHeight = 0.48f;
     private const float DeskFarMiddle = 0.75f;
     private const float ViewsPerSecond = 4;
     private const float Cover = 24;
-    private const float BlendsPerSecond = 7;
     private const string Dial = "event:/Odometer_dials/odometerDials_play";
 
     private static readonly Color Leather = new(0.22f, 0.07f, 0.05f);
@@ -60,7 +62,8 @@ internal sealed class HandBook
     private float _pageWidth;
     private float _pageHeight;
     private uint? _hold;
-    private float _blend;
+    // 1 while the book is where the desk holds it, 0 while it goes with the game's clipboard.
+    private float _desk;
     // 1 with the book forward at the desk, 0 with the machine forward.
     private float _near;
     private DynamicCursorManager? _cursor;
@@ -112,9 +115,10 @@ internal sealed class HandBook
     /// <param name="view">What is brought forward there.</param>
     public void Place(bool isAtDesk, DeskView view)
     {
-        _near = isAtDesk
-            ? Mathf.MoveTowards(_near, view == DeskView.Book ? 1 : 0, ViewsPerSecond * Time.unscaledDeltaTime)
-            : 0;
+        if (isAtDesk)
+        {
+            _near = Mathf.MoveTowards(_near, view == DeskView.Book ? 1 : 0, ViewsPerSecond * Time.unscaledDeltaTime);
+        }
         if (_book == null || _controller == null || _mount == null)
         {
             return;
@@ -122,29 +126,43 @@ internal sealed class HandBook
 
         HoldForDesk(isAtDesk);
         Restore();
-        var state = _controller.GetEffectiveState();
         Camera camera = Camera.main;
-        if (state.hidden || camera == null)
+        if (_controller.GetEffectiveState().hidden || camera == null)
         {
-            _blend = 0;
+            _desk = 0;
             return;
         }
 
-        if (isAtDesk || state.focused)
+        // How far the game's own animation has brought the clipboard up to the eye. Going by that, the book moves
+        // exactly as the clipboard did.
+        float close = Mathf.Clamp01(1 - (Quaternion.Angle(_notepad!.rotation, camera.transform.rotation) / UnfocusedDegrees));
+        float halfWidth = _pageWidth / _pageHeight / camera.aspect / 2;
+        float away = camera.transform.InverseTransformPoint(_notepad.position).z;
+        // The spine goes mid-screen, so the right page's middle is half a page to the right of where the game has it.
+        Vector3 shift = camera.ViewportToWorldPoint(new Vector3(0.5f + (CloseHeight * halfWidth), 0.5f, away)) -
+            camera.ViewportToWorldPoint(new Vector3(0.5f, 0.5f, away));
+        Vector3 place = _notepad.position + (shift * close);
+        Quaternion rotation = _notepad.rotation;
+        float size = Mathf.Lerp(1, SizeFor(camera, CloseHeight, FocusedDistance), close);
+
+        _desk = Mathf.MoveTowards(_desk, isAtDesk ? 1 : 0, ViewsPerSecond * Time.unscaledDeltaTime);
+        if (_desk > 0)
         {
-            // The spine is mid-screen, so the right page's middle is half a page to the right of it.
-            float height = isAtDesk ? Mathf.Lerp(DeskFarHeight, DeskNearHeight, _near) : CloseHeight;
-            float middleHeight = isAtDesk ? Mathf.Lerp(DeskFarMiddle, DeskNearMiddle, _near) : 0.5f;
-            float halfPage = height * _pageWidth / _pageHeight / camera.aspect / 2;
-            Vector2 middle = new(0.5f + halfPage, middleHeight);
-            float away = camera.transform.InverseTransformPoint(_notepad!.position).z;
-            float tall = 2 * away * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2) * height;
-            Move(camera.ViewportToWorldPoint(new Vector3(middle.x, middle.y, away)), camera.transform.rotation, tall / _pageHeight);
+            float height = Mathf.Lerp(DeskFarHeight, DeskNearHeight, _near);
+            float middle = Mathf.Lerp(DeskFarMiddle, DeskNearMiddle, _near);
+            Vector3 held = camera.ViewportToWorldPoint(new Vector3(0.5f + (height * halfWidth), middle, away));
+            place = Vector3.Lerp(place, held, _desk);
+            rotation = Quaternion.Slerp(rotation, camera.transform.rotation, _desk);
+            size = Mathf.Lerp(size, SizeFor(camera, height, away), _desk);
         }
-        else
-        {
-            _blend = 0;
-        }
+
+        Move(place, rotation, size);
+    }
+
+    // How many times its own size the book must be for a page to take this much of the screen's height.
+    private float SizeFor(Camera camera, float height, float away)
+    {
+        return 2 * away * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2) * height / _pageHeight;
     }
 
     /// <summary>True where the cursor is on either page, so that nothing behind the book takes the click.</summary>
@@ -360,16 +378,13 @@ internal sealed class HandBook
         }
     }
 
-    // Brings the right page to this place, turned this way and this many times its size, over a few frames.
+    // Puts the right page here, turned this way and this many times its size.
     private void Move(Vector3 place, Quaternion rotation, float times)
     {
-        _blend = Mathf.MoveTowards(_blend, 1, BlendsPerSecond * Time.unscaledDeltaTime);
-        float size = Mathf.Lerp(1, times, _blend);
-        Quaternion turn = Quaternion.Slerp(Quaternion.identity, rotation * Quaternion.Inverse(_notepad!.rotation), _blend);
-        Vector3 wanted = Vector3.Lerp(_notepad.position, place, _blend);
-        _mount!.localScale = _scale * size;
+        Quaternion turn = rotation * Quaternion.Inverse(_notepad!.rotation);
+        _mount!.localScale = _scale * times;
         _mount.rotation = turn * _mount.rotation;
-        _mount.position += wanted - _notepad.position;
+        _mount.position += place - _notepad.position;
     }
 
     private Vector2? ReadCursor(out bool isClick)
