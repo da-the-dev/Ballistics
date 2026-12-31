@@ -1,5 +1,6 @@
 using Ballistics.Core;
 using Il2Cpp;
+using Il2CppFMODUnity;
 using Il2CppTMPro;
 using MelonLoader;
 using UnityEngine;
@@ -142,11 +143,21 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((1, Application.Quit));
     }
 
+    // A test shouldn't be heard. Muting the engine's top bus leaves the saved volume settings alone.
+    private static void Mute()
+    {
+        if (RuntimeManager.HaveAllBanksLoaded)
+        {
+            RuntimeManager.GetBus("bus:/").setMute(true);
+        }
+    }
+
     public void Update()
     {
         // Someone using the Mac takes the focus from the test's window, and the game then pauses itself, which stops
         // every animation. This is only ever a copy of the game.
         Application.runInBackground = true;
+        Mute();
         if (Time.timeScale == 0)
         {
             Time.timeScale = 1;
