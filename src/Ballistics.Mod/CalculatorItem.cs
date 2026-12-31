@@ -21,11 +21,11 @@ internal sealed class CalculatorItem : DeskItem
     private const float CarriagePlacesPerSecond = 6;
     private const float HeldTilt = -32;
     private const float TiltDegreesPerSecond = 60;
-    private const float HeldScale = 0.95f;
+    private const float HeldScale = 0.88f;
     // Where the machine's middle is held, as parts of the screen's height from the bottom: forward, and out of the
     // way of the book with only its top showing.
-    private const float ForwardHeight = 0.185f;
-    private const float AwayHeight = -0.175f;
+    private const float ForwardHeight = 0.25f;
+    private const float AwayHeight = -0.135f;
     private const float HeldDistance = 0.44f;
     private const float ViewsPerSecond = 4;
     // A press that moves less than this many pixels, on a 1964 pixel high screen, is a click.
