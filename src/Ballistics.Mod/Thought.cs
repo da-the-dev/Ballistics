@@ -34,7 +34,7 @@ internal sealed class Thought
         // Below the middle of the view, near enough that nothing in the bunker comes between.
         root.localPosition = new Vector3(0, -0.045f, 0.25f);
 
-        Material paper = shapes.Paper(CloudColour);
+        Material paper = shapes.Paper(CloudColour, 0.4f);
         Puff(root, paper, 0, 0, 0.16f, 0.036f);
         for (int puff = 0; puff < 12; puff++)
         {
