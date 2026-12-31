@@ -22,7 +22,7 @@ internal sealed class CalculatorItem : DeskItem
     private const float HeldTilt = -32;
     private const float TiltDegreesPerSecond = 60;
     // Smaller than life and to the right, to leave the rest to the book.
-    private const float HeldScale = 0.523f;
+    private const float HeldScale = 0.7f;
     // A press that moves less than this many pixels, on a 1964 pixel high screen, is a click.
     private const float ClickPixels = 14;
     private readonly HandCard _card;
@@ -37,6 +37,9 @@ internal sealed class CalculatorItem : DeskItem
     private CalculatorModel? _model;
     private StudioEventEmitter? _clunk;
     private StudioEventEmitter? _roll;
+    // The squeak of the gun's handwheels, which loops for as long as our crank is going round.
+    private StudioEventEmitter? _squeak;
+    private bool _isSqueaking;
     private readonly ScrollGate _scrolls = new();
     private Drag? _drag;
     // Where the carriage is while its key is being dragged, between places.
@@ -64,7 +67,7 @@ internal sealed class CalculatorItem : DeskItem
 
     protected override float RestingSize => 1;
 
-    protected override Vector3 HeldPosition => new(0.225f, -0.033f, 0.44f);
+    protected override Vector3 HeldPosition => new(0.2f, -0.033f, 0.44f);
 
     protected override float HeldSize => HeldScale;
 
@@ -107,6 +110,7 @@ internal sealed class CalculatorItem : DeskItem
     public override void PutBack()
     {
         _drag = null;
+        StopSqueak();
         base.PutBack();
     }
 
@@ -115,6 +119,11 @@ internal sealed class CalculatorItem : DeskItem
         _model = new CalculatorModel(pageSpace, shapes);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
         _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
+        _squeak = CopySound("Rotation Cogwheel loop", pageSpace);
+        if (_squeak == null)
+        {
+            Log.Warning("Not found in the game: the sound of a handwheel. The crank turns without it.");
+        }
         // The desk goes where the calculator does: it is built with it and hidden with it.
         return GunneryDesk.Build(stand, shapes);
     }
@@ -160,6 +169,16 @@ internal sealed class CalculatorItem : DeskItem
         }
     }
 
+    private void StopSqueak()
+    {
+        if (_isSqueaking && _squeak != null)
+        {
+            _squeak.Stop();
+        }
+
+        _isSqueaking = false;
+    }
+
     private void HandleMouse()
     {
         if (!IsHeld || IsMoving || Cursor == null)
@@ -194,8 +213,8 @@ internal sealed class CalculatorItem : DeskItem
             Release(screen);
         }
 
-        // Over the book the cursor is the game's own.
-        ShowPointer(_book.IsUnder(screen) ? Pointer.Normal : PointerAt(screen));
+        // Off the machine's controls the cursor is the game's own.
+        ShowPointer(PointerAt(screen));
     }
 
     /// <summary>A hand over what can be worked, and arrows while it is being dragged.</summary>
@@ -216,13 +235,19 @@ internal sealed class CalculatorItem : DeskItem
     /// <param name="isShifted">True while Shift is held, which turns the crank back.</param>
     public void Press(Vector2 screen, bool isShifted = false)
     {
-        // The book is in front, and works its own clicks.
+        CalculatorHit hit = ControlAt(screen);
+        bool isControl = hit.Control is not (CalculatorControl.None or CalculatorControl.Body);
         if (_book.IsUnder(screen))
         {
-            return;
+            // The book works its own clicks. The layout keeps it clear of the controls, so both at once is a fault.
+            if (!isControl)
+            {
+                return;
+            }
+
+            Log.Warning($"The book claimed a click on the calculator's {hit.Control} at {screen.x:F0}, {screen.y:F0}.");
         }
 
-        CalculatorHit hit = ControlAt(screen);
         switch (hit.Control)
         {
             case CalculatorControl.Lever:
@@ -336,8 +361,11 @@ internal sealed class CalculatorItem : DeskItem
         _machine.Crank(direction);
         _crankTurns += Math.Sign(direction);
         SetGoals(Math.Sign(direction));
-        Play(_clunk);
-        Play(_roll);
+        if (!_isSqueaking)
+        {
+            Play(_squeak);
+            _isSqueaking = true;
+        }
     }
 
     private void Clear(int wing)
@@ -487,6 +515,10 @@ internal sealed class CalculatorItem : DeskItem
 
         _shownCrank = Mathf.MoveTowards(_shownCrank, _crankTurns, TurnsPerSecond * seconds);
         _model.SetCrank(_shownCrank);
+        if (_isSqueaking && _shownCrank == _crankTurns)
+        {
+            StopSqueak();
+        }
 
         for (int wing = 0; wing < _wings.Length; wing++)
         {

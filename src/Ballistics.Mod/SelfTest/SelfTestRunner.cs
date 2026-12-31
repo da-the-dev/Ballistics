@@ -109,11 +109,6 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.5f, () => HoldBook(true, true)));
         _steps.Enqueue((2, () => Screenshot("book-tab")));
         _steps.Enqueue((0.5f, () => Check("A box can be typed in away from the desk", TypeOnTheBook())));
-        _steps.Enqueue((0.5f, () => HoldBook(false, false)));
-        _steps.Enqueue((0.5f, _book.LayOnMapForTest));
-        _steps.Enqueue((0.5f, LookAtMap));
-        _steps.Enqueue((1.5f, () => Screenshot("book-map")));
-        _steps.Enqueue((0.5f, () => UnityEngine.Object.Destroy(GameObject.Find("Desk camera"))));
         _steps.Enqueue((0.5f, ReleaseBook));
         _steps.Enqueue((0.1f, _guide.PickUp));
         _steps.Enqueue((2, () => Screenshot("guide-1")));
@@ -207,15 +202,6 @@ internal sealed class SelfTestRunner
         deskCamera.fieldOfView = 60;
         deskCamera.transform.position = new Vector3(-2.35f, 0.45f, -17.0f);
         deskCamera.transform.LookAt(new Vector3(-3.85f, -0.15f, -17.0f));
-    }
-
-    private void LookAtMap()
-    {
-        LookAtDesk();
-        Transform map = GameObject.Find("Tactical Map/Canvas/MapRoot").transform;
-        Transform eye = GameObject.Find("Desk camera").transform;
-        eye.position = map.position - (map.forward * 1.1f);
-        eye.rotation = Quaternion.LookRotation(map.forward, map.up);
     }
 
     private void PickUp()
@@ -502,6 +488,9 @@ internal sealed class SelfTestRunner
     // Checked in one go, before the next frame reads the real mouse again.
     private void CheckPointers()
     {
+        Vector2 key = _calculator.ScreenPointOf(
+            CalculatorLayout.ControlPoint(CalculatorControl.ShiftKey, _calculator.Machine.Carriage));
+        Check("The book does not claim the carriage key", !_book.IsUnder(key));
         Vector2 lever = _calculator.ScreenPointOf(CalculatorLayout.LeverDigit(2, 5));
         Check($"A hand over a lever: {_calculator.PointerAt(lever)}", _calculator.PointerAt(lever) == Pointer.Hand);
         Vector2 empty = new(Screen.width * 0.97f, Screen.height * 0.97f);

@@ -11,7 +11,6 @@ namespace Ballistics.Mod;
 /// <summary>
 /// The book that takes the clipboard's place. The game's clipboard stays and is its right page, so notes and printed
 /// cards work as before, and the fire mission is on a left page of ours. Caps Lock holds it up, Tab brings it close,
-/// and otherwise it lies on the map.
 /// </summary>
 internal sealed class HandBook
 {
@@ -19,9 +18,7 @@ internal sealed class HandBook
     private const float HoldSeconds = 100000;
     // How much of the screen's height a page takes.
     private const float CloseHeight = 0.9f;
-    private const float DeskHeight = 0.66f;
-    // The width of the open book where it lies on the map, in metres.
-    private const float OnMapWidth = 0.5f;
+    private const float DeskHeight = 0.55f;
     private const float Cover = 24;
     private const float BlendsPerSecond = 7;
     private const string Dial = "event:/Odometer_dials/odometerDials_play";
@@ -62,11 +59,6 @@ internal sealed class HandBook
     private float _blend;
     private DynamicCursorManager? _cursor;
     private bool _wasPressed;
-    // Where the book lies on the map, in the map's own space, and which way its top points. Null until first seen.
-    private Vector3? _spot;
-    private Vector3 _spotUp;
-    private RectTransform? _map;
-    private Vector3? _draggedFrom;
     private float _nextBuild;
 
     public HandBook(MelonLogger.Instance log, HandCard card)
@@ -101,8 +93,8 @@ internal sealed class HandBook
             return;
         }
 
-        Vector2? cursor = ReadCursor(out bool isClick, out bool isPressed);
-        HandleMouse(cursor, isClick, isPressed);
+        Vector2? cursor = ReadCursor(out bool isClick);
+        HandleMouse(cursor, isClick);
         HandleTyping();
         SheetField hovered = cursor == null ? SheetField.None : SheetAt(cursor.Value).Field;
         _sheet!.Show(_card, GameState.Conditions, _entry, hovered);
@@ -134,14 +126,10 @@ internal sealed class HandBook
             // half to the machine.
             float height = isAtDesk ? DeskHeight : CloseHeight;
             float halfPage = height * _pageWidth / _pageHeight / camera.aspect / 2;
-            Vector2 middle = isAtDesk ? new Vector2(0.31f + halfPage, 0.5f) : new Vector2(0.5f + halfPage, 0.5f);
+            Vector2 middle = isAtDesk ? new Vector2(0.01f + (3 * halfPage), 0.5f) : new Vector2(0.5f + halfPage, 0.5f);
             float away = camera.transform.InverseTransformPoint(_notepad!.position).z;
             float tall = 2 * away * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2) * height;
             Move(camera.ViewportToWorldPoint(new Vector3(middle.x, middle.y, away)), camera.transform.rotation, tall / _pageHeight);
-        }
-        else if (!state.raised)
-        {
-            LieOnMap(camera);
         }
         else
         {
@@ -238,18 +226,7 @@ internal sealed class HandBook
         }
 
         _book = null;
-        _spot = null;
     }
-
-#if SELFTEST
-    /// <summary>Lays the book in the middle of the map, for a picture. The menu's camera never looks there.</summary>
-    public void LayOnMapForTest()
-    {
-        _map = GameObject.Find("Tactical Map/Canvas/MapRoot").GetComponent<RectTransform>();
-        _spot = (Vector3)_map.rect.center;
-        _spotUp = Vector3.up;
-    }
-#endif
 
     private void Build()
     {
@@ -385,59 +362,9 @@ internal sealed class HandBook
         _mount.position += wanted - _notepad.position;
     }
 
-    private void LieOnMap(Camera camera)
-    {
-        if (_map == null)
-        {
-            GameObject found = GameObject.Find("Tactical Map/Canvas/MapRoot");
-            _map = found == null ? null : found.GetComponent<RectTransform>();
-            if (_map == null)
-            {
-                return;
-            }
-        }
-
-        // The first time the player looks at the map, the book is put at the lower left of what they see.
-        if (_spot == null)
-        {
-            Ray ray = camera.ViewportPointToRay(new Vector3(0.24f, 0.26f, 0));
-            if (!TryMeetMap(ray, out Vector3 local) || !_map.rect.Contains(local))
-            {
-                _blend = 0;
-                return;
-            }
-
-            _spot = local;
-            _spotUp = _map.InverseTransformDirection(Vector3.ProjectOnPlane(camera.transform.up, _map.forward).normalized);
-        }
-
-        Quaternion flat = Quaternion.LookRotation(_map.forward, _map.TransformDirection(_spotUp));
-        // Just clear of the map, on the reader's side of it.
-        Vector3 place = _map.TransformPoint(_spot.Value) - (_map.forward * 0.015f);
-        // The spot is the spine, and the right page's middle is half a page from it.
-        float times = OnMapWidth / (2 * _pageWidth);
-        place += flat * Vector3.right * (_pageWidth * times / 2);
-        _blend = 1;
-        Move(place, flat, times);
-    }
-
-    private bool TryMeetMap(Ray ray, out Vector3 local)
-    {
-        local = Vector3.zero;
-        Plane plane = new(_map!.forward, _map.position);
-        if (!plane.Raycast(ray, out float distance))
-        {
-            return false;
-        }
-
-        local = _map.InverseTransformPoint(ray.GetPoint(distance));
-        return true;
-    }
-
-    private Vector2? ReadCursor(out bool isClick, out bool isPressed)
+    private Vector2? ReadCursor(out bool isClick)
     {
         isClick = false;
-        isPressed = false;
         if (_cursor == null)
         {
             _cursor = UnityEngine.Object.FindFirstObjectByType<DynamicCursorManager>();
@@ -448,63 +375,21 @@ internal sealed class HandBook
             return null;
         }
 
-        isPressed = _cursor._clickPressed;
+        bool isPressed = _cursor._clickPressed;
         isClick = isPressed && !_wasPressed;
         _wasPressed = isPressed;
         return TeleprinterLineRangeSelector3D.GetCursorScreenPositionFromManager(_cursor);
     }
 
-    private void HandleMouse(Vector2? cursor, bool isClick, bool isPressed)
+    private void HandleMouse(Vector2? cursor, bool isClick)
     {
-        if (cursor == null)
-        {
-            _draggedFrom = null;
-            return;
-        }
-
-        Camera camera = Camera.main;
-        if (_draggedFrom != null)
-        {
-            if (isPressed && camera != null && TryMeetMap(camera.ScreenPointToRay(cursor.Value), out Vector3 now))
-            {
-                _spot += now - _draggedFrom.Value;
-                _draggedFrom = now;
-            }
-            else
-            {
-                _draggedFrom = null;
-            }
-
-            return;
-        }
-
-        if (!isClick)
+        if (cursor == null || !isClick)
         {
             return;
         }
 
-        // Its cover's edge is the handle to move it about the map.
-        if (IsOnCoverEdge(cursor.Value) && _spot != null && camera != null &&
-            TryMeetMap(camera.ScreenPointToRay(cursor.Value), out Vector3 from))
-        {
-            _draggedFrom = from;
-            return;
-        }
 
         Press(cursor.Value);
-    }
-
-    private bool IsOnCoverEdge(Vector2 screen)
-    {
-        if (IsUnder(screen) || !TryFind(_sheet!.Root, screen, out Vector2 point))
-        {
-            return false;
-        }
-
-        // A wide margin to catch, round the cover.
-        double margin = Cover * 2 * CardLayout.Pixel;
-        return point.x >= -CardLayout.HalfWidth - margin && point.x <= (CardLayout.HalfWidth * 3) + margin &&
-            Math.Abs(point.y) <= CardLayout.Top + margin;
     }
 
     private void HandleTyping()
