@@ -103,6 +103,7 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, ShiftClickTheCrank));
         _steps.Enqueue((0.1f, DragTheKey));
         _steps.Enqueue((0.1f, CircleTheCrank));
+        _steps.Enqueue((0.5f, () => Check($"The crank's squeak is given a speed: {_calculator.Squeaked:0.0}", _calculator.Squeaked > 0)));
         _steps.Enqueue((1, () => Check(
             $"The arrow's number is lit: place {_calculator.LitTurnPlace}",
             _calculator.LitTurnPlace == _calculator.Machine.Carriage)));

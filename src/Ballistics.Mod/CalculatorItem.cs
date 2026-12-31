@@ -47,6 +47,10 @@ internal sealed class CalculatorItem : DeskItem
     private StudioEventEmitter? _clunk;
     private StudioEventEmitter? _roll;
     private CrankSound? _squeak;
+#if SELFTEST
+    /// <summary>The fastest the crank's sound has been told it turns.</summary>
+    public float Squeaked { get; private set; }
+#endif
     // 1 with the machine forward and 0 with it out of the way.
     private float _forward = 1;
     private readonly ScrollGate _scrolls = new();
@@ -146,11 +150,7 @@ internal sealed class CalculatorItem : DeskItem
         _model = new CalculatorModel(pageSpace, shapes);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
         _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
-        _squeak = CrankSound.Find(pageSpace);
-        if (_squeak == null)
-        {
-            Log.Warning("Not found in the game: the sound of a handwheel. The crank turns without it.");
-        }
+        _squeak = new CrankSound(pageSpace);
         // The desk goes where the calculator does: it is built with it and hidden with it.
         return GunneryDesk.Build(stand, shapes);
     }
@@ -584,6 +584,9 @@ internal sealed class CalculatorItem : DeskItem
         float speed = seconds > 0 ? Math.Abs(_shownCrank - _lastCrank) / seconds / TurnsPerSecond : 0;
         _lastCrank = _shownCrank;
         _squeak?.Update(speed);
+#if SELFTEST
+        Squeaked = Math.Max(Squeaked, _squeak?.Heard ?? 0);
+#endif
     }
 
     private void Animate()
