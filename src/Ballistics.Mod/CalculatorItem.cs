@@ -200,6 +200,12 @@ internal sealed class CalculatorItem : DeskItem
         return null;
     }
 
+    /// <summary>The click of the gun's dials, for anything that moves a figure along.</summary>
+    internal static void Tick(Transform place)
+    {
+        RuntimeManager.PlayOneShot("event:/Odometer_dials/odometerDials_play", place.position);
+    }
+
     private static void Play(StudioEventEmitter? sound)
     {
         if (sound != null)
@@ -221,7 +227,7 @@ internal sealed class CalculatorItem : DeskItem
             if (keyboard[key].wasPressedThisFrame)
             {
                 _entry.Type(letter);
-                Play(_clunk);
+                Tick(_cardModel!.Root);
             }
         }
 
@@ -465,7 +471,7 @@ internal sealed class CalculatorItem : DeskItem
         _machine.SetLever(lever, digit);
         if (_machine.Lever(lever) != before)
         {
-            Play(_clunk);
+            Tick(_model!.Root);
         }
     }
 

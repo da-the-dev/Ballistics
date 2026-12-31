@@ -89,7 +89,6 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.5f, FinishTyping));
         _steps.Enqueue((0.5f, TypeTheRest));
         _steps.Enqueue((1, () => Screenshot("worksheet-filled")));
-        _steps.Enqueue((0.1f, () => DesignNotes.Write(_log)));
         _steps.Enqueue((0.5f, WorkTheSum));
         _steps.Enqueue((2.5f, () => Screenshot("calculator")));
         _steps.Enqueue((0.5f, CheckPrintedCard));

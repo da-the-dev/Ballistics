@@ -1,6 +1,5 @@
 using System.Globalization;
 using Ballistics.Core;
-using Il2CppFMODUnity;
 using Il2CppTMPro;
 using MelonLoader;
 using UnityEngine;
@@ -37,7 +36,6 @@ internal sealed class WindWheelItem : DeskItem
     private TextMeshPro? _weather;
     private TextMeshPro? _map;
     private GameObject? _underCursor;
-    private StudioEventEmitter? _clunk;
     private bool _isDragging;
 
     public WindWheelItem(MelonLogger.Instance log, HandCard card)
@@ -119,7 +117,6 @@ internal sealed class WindWheelItem : DeskItem
         _weather = Label(shapes, Print, "", 0.0064f, new Vector3(0, -0.66f * Radius, -0.0075f));
         Label(shapes, Print, "CLICK A WINDOW TO NOTE IT", 0.0055f, new Vector3(0, 0.49f * Radius, -0.0075f));
         _underCursor = AddWindowFrames(shapes);
-        _clunk = CalculatorItem.CopySound("FMOD move hit limit", pageSpace);
 
         // The nail it hangs on.
         GameObject nail = Shapes.Child("Ballistics wind wheel nail", stand).gameObject;
@@ -174,13 +171,7 @@ internal sealed class WindWheelItem : DeskItem
         });
     }
 
-    private void Tick()
-    {
-        if (_clunk != null)
-        {
-            _clunk.Play();
-        }
-    }
+    private void Tick() => CalculatorItem.Tick(_dial!);
 
     private WheelSpot SpotAt(Vector2 screen, out Vector2 point)
     {
