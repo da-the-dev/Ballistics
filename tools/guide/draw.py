@@ -323,7 +323,7 @@ w.text(880, 1322, "6 turns", typed(34), anchor="mm")
 windows(w, 1490, "0060", "00001980", "the red dot reads 0.1980: 0.2 degrees")
 
 w.header(1720, 3, "Type the answers on the fire mission sheet")
-w.text(20, 1795, "Click a line, type the number, press Enter.", hand(34))
+w.text(20, 1795, "Click a box, type the figures, press Enter.", hand(34))
 w.text(20, 1850, "The sheet then sets out your new range and bearing sums.", hand(34))
 w.text(20, 1905, "Then work the elevation from the new range.", hand(34))
 w.footer("click the paper to go back to sheet 1")

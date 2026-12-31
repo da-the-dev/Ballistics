@@ -95,14 +95,16 @@ calculator and the guide, as it does at the game's own consoles.
    the row's HEAD and CROSS. Pick the row just below your range.
 2. On a windy day, click the wind wheel to pick it up. Drag its needle to your target's bearing (scroll to trim it by
    0.1) and click its windows. The sheet gets the two numbers to multiply HEAD and CROSS by.
-3. Click the calculator to pick it up. The sheet comes up beside it.
+3. Click the calculator to pick it up. The sheet comes up beside it. A red bracket in its margin marks what to do
+   next.
 4. Click a measurement such as `99.5° / 11.03km` on your clipboard, or drag it onto the sheet, for the range and
    bearing. A new measurement clears the wind numbers, so click it before the wheel.
-5. Work lines 1 to 4: the metres and degrees the wind is worth, then your new range and bearing. Click a line, type the
-   number and press Enter. The range and bearing also have small wheels you can click, drag or scroll.
+5. Work lines 1 to 4: the metres and degrees the wind is worth, then your new range and bearing. Click a box, type the
+   number and press Enter. The point is already printed, so type only the figures, and they fill the box from the
+   right: `906` is 9.06 km, `28` in the cross box is 0.28 degrees. Typing the point works too.
 6. Work out the elevation between the two rows (line 5, see below).
-7. Click the result dials. The elevation goes on your sheet, and the printer by the computer prints it as a fire
-   mission card.
+7. Click the result dials, or type the elevation in line 5 and press Enter. The printer by the computer prints it as a
+   fire mission card.
 
 | To | Do this |
 |---|---|
@@ -156,7 +158,7 @@ LOOK FIRST AT: elevation sum.
 `cost` is how far that one difference moved the shell. The costs add up to the miss. "The book itself" is what working by
 the book gets wrong when done perfectly, and the gun scatters every shot a little. Neither counts against you.
 
-The report aims at the target nearest to the point on your card, as it stood when you fired. A range and bearing read
+The report aims at the target nearest to the point on your card, as it stood when you fired, and names it. A range and bearing read
 by clicking the map are judged apart from the wind. Typed by hand, the two share a line. A card from the artillery
 computer is judged on what you dialled.
 
