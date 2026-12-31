@@ -178,13 +178,13 @@ internal sealed class ReportUnit
         // The target meant is the one nearest to what the card says was read off the map.
         Polar aimed = card.Measured ?? new Polar(
             card.RangeKilometres ?? shot.Landed.RangeKilometres, card.BearingDegrees ?? shot.BearingDegrees);
-        Polar? target = ShotLog.Targets.MinBy(place => place.KilometresTo(aimed));
-        if (target == null)
+        if (ShotLog.Targets.Count == 0)
         {
             return Note("There was no target on the map for that shot.");
         }
 
-        ShotReport report = ShotReport.Write(GameState.Solver, card, shot, target);
+        (string name, Polar target) = ShotLog.Targets.MinBy(entry => entry.Place.KilometresTo(aimed));
+        ShotReport report = ShotReport.Write(GameState.Solver, card, shot, target, name);
         List<string> page = new(report.Type());
         Mark(page, report.Worst);
         if (laid == null)

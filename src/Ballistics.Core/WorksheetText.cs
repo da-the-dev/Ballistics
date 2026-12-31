@@ -2,6 +2,20 @@ using System.Globalization;
 
 namespace Ballistics.Core;
 
+/// <summary>A place on the worksheet that wants the player next.</summary>
+public enum SheetStep
+{
+    Done,
+    Map,
+    Row,
+    Wind,
+    Head,
+    Range,
+    Cross,
+    Bearing,
+    Elevation,
+}
+
 /// <summary>
 /// The sums the worksheet sets out, with every looked-up number already written in. The answers are the player's.
 /// </summary>
@@ -9,6 +23,57 @@ public static class WorksheetText
 {
     private const string Minus = "\u2212";
     private const string Times = "\u00d7";
+
+    /// <summary>The first thing still to do, in the order the sheet sets it out.</summary>
+    public static SheetStep NextStep(HandCard card, Conditions weather)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(weather);
+        if (card.Measured == null && card.RangeKilometres == null)
+        {
+            return SheetStep.Map;
+        }
+
+        if (card.RowKilometres == null)
+        {
+            return SheetStep.Row;
+        }
+
+        bool isWindy = weather.WindMetresPerSecond > 0;
+        if (isWindy && card.HeadTimes == null)
+        {
+            return SheetStep.Wind;
+        }
+
+        if (isWindy && card.HeadAnswer == null)
+        {
+            return SheetStep.Head;
+        }
+
+        if (isWindy && card.NewRange == null)
+        {
+            return SheetStep.Range;
+        }
+
+        if (isWindy && card.CrossAnswer == null)
+        {
+            return SheetStep.Cross;
+        }
+
+        double? turn = EarthTurn(card, weather);
+        if ((isWindy || (turn != null && turn != 0)) && card.NewBearing == null)
+        {
+            return SheetStep.Bearing;
+        }
+
+        if (card.Elevation != null)
+        {
+            return SheetStep.Done;
+        }
+
+        // The wind can carry the range past the row that was clicked.
+        return IsOffTheRow(card) ? SheetStep.Row : SheetStep.Elevation;
+    }
 
     /// <summary>Metres of range for today's head wind.</summary>
     public static string Head(HandCard card)
@@ -95,18 +160,24 @@ public static class WorksheetText
         }
 
         double? range = card.RangeKilometres;
-        // The sum only holds between this row and the next.
-        int? wanted = range == null || (range >= row && range < row + 1) ? null : (int)range;
-        if (wanted != null)
+        if (IsOffTheRow(card))
         {
-            return $"click the {wanted} km row in the book";
+            return $"click the {(int)range!.Value} km row in the book";
         }
 
         string part = Format(range, "0.00") ?? "range";
         return $"{Format(card.RowElevation, "0.00")} + ({part} {Minus} {row}) {Times} {Format(card.Gap, "0.00") ?? "GAP"}";
     }
 
-    // The same rule as the book's page, to the tenth the bearing wheels can show. Positive turns right.
+    // The sum only holds between the clicked row and the next.
+    private static bool IsOffTheRow(HandCard card)
+    {
+        double? range = card.RangeKilometres;
+        int? row = card.RowKilometres;
+        return range != null && row != null && (range < row || range >= row + 1);
+    }
+
+    // The same rule as the book's page, to the tenth the bearing box can show. Positive turns right.
     private static double? EarthTurn(HandCard card, Conditions weather)
     {
         ArgumentNullException.ThrowIfNull(card);

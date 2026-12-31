@@ -46,8 +46,12 @@ public sealed record ShotReport(Round Card, Miss Total, IReadOnlyList<ReportLine
 
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
+    /// <summary>The target the shot was judged against, as the report names it. Empty if it has no name.</summary>
+    public string Against { get; init; } = "";
+
     /// <param name="target">Where the shot was meant to go.</param>
-    public static ShotReport Write(Solver solver, CardFigures card, FiredShot shot, Polar target)
+    /// <param name="name">What the game calls what stands there.</param>
+    public static ShotReport Write(Solver solver, CardFigures card, FiredShot shot, Polar target, string name = "")
     {
         ArgumentNullException.ThrowIfNull(solver);
         ArgumentNullException.ThrowIfNull(card);
@@ -89,7 +93,10 @@ public sealed record ShotReport(Round Card, Miss Total, IReadOnlyList<ReportLine
         walk.Step("Shell loaded", Name(shot.Round), Name(card.Round), Place(loaded, shot.BearingDegrees));
         walk.Step("The gun's scatter", "", "", shot.Landed, isSlip: false);
 
-        return new ShotReport(card.Round, walk.MissOf(shot.Landed), walk.Lines, fromTarget == null);
+        string against = name.Length == 0
+            ? ""
+            : $"Judged against {name}, {Degrees(target.BearingDegrees)} at {Range(target.RangeKilometres)}.";
+        return new ShotReport(card.Round, walk.MissOf(shot.Landed), walk.Lines, fromTarget == null) { Against = against };
     }
 
     /// <summary>The line that cost the most of those the player could have got right, or null if none did.</summary>
@@ -105,6 +112,11 @@ public sealed record ShotReport(Round Card, Miss Total, IReadOnlyList<ReportLine
             "",
             $"{Card.ShellId}, charge {Card.Charge}. {Summary(Total)}",
         };
+        if (Against.Length > 0)
+        {
+            page.Add(Against);
+        }
+
         if (IsOutOfReach)
         {
             page.Add($"Charge {Card.Charge} can't reach that target.");

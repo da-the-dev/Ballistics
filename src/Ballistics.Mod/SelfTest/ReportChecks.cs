@@ -155,7 +155,7 @@ internal sealed class ReportChecks
     // A hand card for the target, with the wind left out of it, printed by the game's printer.
     private void PrintACard()
     {
-        Polar target = ShotLog.Targets[0];
+        Polar target = ShotLog.Targets[0].Place;
         _card.Clear();
         _notebook.WriteOnCard(new NotebookPage("HE", 2), 4 + (int)target.RangeKilometres);
         _card.Measure(new MapMeasurement(target.BearingDegrees, target.RangeKilometres));

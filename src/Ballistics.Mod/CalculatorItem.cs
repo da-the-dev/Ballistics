@@ -46,6 +46,9 @@ internal sealed class CalculatorItem : DeskItem
     private readonly float[] _wingGoals = new float[2];
     private CalculatorModel? _model;
     private CardModel? _cardModel;
+    private Shapes? _shapes;
+    // Under the line of the clipboard that a click would take.
+    private GameObject? _underline;
     private StudioEventEmitter? _clunk;
     private StudioEventEmitter? _roll;
     private readonly ScrollGate _scrolls = new();
@@ -83,8 +86,6 @@ internal sealed class CalculatorItem : DeskItem
     {
         Lever,
         ShiftKey,
-        RangeWheel,
-        BearingWheel,
         Note,
     }
 
@@ -100,8 +101,6 @@ internal sealed class CalculatorItem : DeskItem
         public string Text { get; init; } = "";
 
         public float Travelled { get; set; }
-
-        public int Steps { get; set; }
     }
 
     /// <summary>Call every frame.</summary>
@@ -119,7 +118,8 @@ internal sealed class CalculatorItem : DeskItem
         if (IsHeld)
         {
             HandleTyping();
-            _cardModel.Show(_card, GameState.Conditions, _entry);
+            SheetField hovered = Cursor == null ? SheetField.None : CardAt(Cursor.Value).Field;
+            _cardModel.Show(_card, GameState.Conditions, _entry, hovered);
         }
         else
         {
@@ -138,6 +138,7 @@ internal sealed class CalculatorItem : DeskItem
     {
         _model = new CalculatorModel(pageSpace, shapes);
         _cardModel = new CardModel(pageSpace, shapes);
+        _shapes = shapes;
         // At the left while held, where it was drawn. From the camera it is at -0.28, 0.026.
         _cardModel.Root.localPosition = new Vector3(-0.2815f, 0.026f, 0.43f) - HeldPosition;
         _cardModel.Root.localScale = Vector3.one * CardSize;
@@ -196,6 +197,7 @@ internal sealed class CalculatorItem : DeskItem
             if (keyboard[key].wasPressedThisFrame)
             {
                 _entry.Type(letter);
+                Play(_clunk);
             }
         }
 
@@ -206,8 +208,16 @@ internal sealed class CalculatorItem : DeskItem
 
         if (keyboard[Key.Enter].wasPressedThisFrame || keyboard[Key.NumpadEnter].wasPressedThisFrame)
         {
-            _entry.Commit(_card);
-            Play(_clunk);
+            PressEnter();
+        }
+    }
+
+    /// <summary>Writes down what was typed. Enter on the elevation prints the card, as the result does.</summary>
+    public void PressEnter()
+    {
+        if (_entry.Commit(_card) == SheetField.Elevation)
+        {
+            PrintCard();
         }
     }
 
@@ -217,6 +227,7 @@ internal sealed class CalculatorItem : DeskItem
         {
             _drag = null;
             ShowPointer(Pointer.Normal);
+            HideUnderline();
             return;
         }
 
@@ -246,6 +257,7 @@ internal sealed class CalculatorItem : DeskItem
         }
 
         ShowPointer(PointerAt(screen));
+        UnderlineNote(screen);
     }
 
     /// <summary>A hand over what can be worked, and arrows while it is being dragged.</summary>
@@ -253,9 +265,7 @@ internal sealed class CalculatorItem : DeskItem
     {
         if (_drag != null)
         {
-            return _drag.Kind is DragKind.Lever or DragKind.RangeWheel or DragKind.BearingWheel
-                ? Pointer.DragUpDown
-                : Pointer.Drag;
+            return _drag.Kind == DragKind.Lever ? Pointer.DragUpDown : Pointer.Drag;
         }
 
         string? note = NoteAt(screen);
@@ -268,12 +278,7 @@ internal sealed class CalculatorItem : DeskItem
         CardHit onCard = CardAt(screen);
         if (onCard.Spot != CardSpot.Outside)
         {
-            return onCard.Spot switch
-            {
-                CardSpot.Card => Pointer.Normal,
-                CardSpot.Field => Pointer.Pencil,
-                _ => Pointer.Hand,
-            };
+            return onCard.Spot == CardSpot.Field ? Pointer.Pencil : Pointer.Normal;
         }
 
         return ControlAt(screen).Control is CalculatorControl.None or CalculatorControl.Body
@@ -298,13 +303,6 @@ internal sealed class CalculatorItem : DeskItem
         }
 
         CardHit onCard = CardAt(screen);
-        if (onCard.Spot == CardSpot.RangeWheel || onCard.Spot == CardSpot.BearingWheel)
-        {
-            DragKind kind = onCard.Spot == CardSpot.RangeWheel ? DragKind.RangeWheel : DragKind.BearingWheel;
-            _drag = new Drag { Kind = kind, Index = onCard.Wheel, Start = screen };
-            return;
-        }
-
         if (onCard.Spot == CardSpot.Field)
         {
             _entry.Start(onCard.Field);
@@ -362,17 +360,6 @@ internal sealed class CalculatorItem : DeskItem
             case DragKind.ShiftKey:
                 SlideCarriage(_drag, screen);
                 break;
-            case DragKind.RangeWheel:
-            case DragKind.BearingWheel:
-                // Dragging up turns the wheel up, one digit for every fiftieth of the screen.
-                int steps = (int)((screen.y - _drag.Start.y) / (Screen.height * 0.02f));
-                if (steps != _drag.Steps)
-                {
-                    TurnWheel(_drag, steps - _drag.Steps);
-                    _drag.Steps = steps;
-                }
-
-                break;
         }
     }
 
@@ -395,10 +382,6 @@ internal sealed class CalculatorItem : DeskItem
                 _machine.ShiftCarriage(1);
                 Play(_clunk);
                 break;
-            case DragKind.RangeWheel or DragKind.BearingWheel when isClick && drag.Steps == 0:
-                // A click on the upper half of a wheel turns it up, on the lower half down.
-                TurnWheel(drag, IsAboveWheel(drag, screen) ? 1 : -1);
-                break;
             case DragKind.Note when isClick || CardAt(screen).Spot != CardSpot.Outside:
                 MapMeasurement? measurement = MapMeasurement.Read(drag.Text);
                 if (measurement != null)
@@ -414,19 +397,6 @@ internal sealed class CalculatorItem : DeskItem
     /// <summary>The wheel was rolled over this point, up being 1 and down -1.</summary>
     public void Scroll(Vector2 screen, int steps)
     {
-        CardHit onCard = CardAt(screen);
-        if (onCard.Spot == CardSpot.RangeWheel)
-        {
-            _card.TurnRangeWheel(onCard.Wheel, steps);
-            return;
-        }
-
-        if (onCard.Spot == CardSpot.BearingWheel)
-        {
-            _card.TurnBearingWheel(onCard.Wheel, steps);
-            return;
-        }
-
         CalculatorHit hit = ControlAt(screen);
         switch (hit.Control)
         {
@@ -497,6 +467,11 @@ internal sealed class CalculatorItem : DeskItem
     {
         _card.WriteElevation(_machine.Reading);
         Play(_clunk);
+        PrintCard();
+    }
+
+    private void PrintCard()
+    {
         if (!_card.CanPrint)
         {
             return;
@@ -542,29 +517,11 @@ internal sealed class CalculatorItem : DeskItem
         return nearest;
     }
 
-    private void TurnWheel(Drag drag, int steps)
-    {
-        if (drag.Kind == DragKind.RangeWheel)
-        {
-            _card.TurnRangeWheel(drag.Index, steps);
-        }
-        else
-        {
-            _card.TurnBearingWheel(drag.Index, steps);
-        }
-    }
-
-    private bool IsAboveWheel(Drag drag, Vector2 screen)
-    {
-        double middle = drag.Kind == DragKind.RangeWheel ? CardLayout.RangeWheelY : CardLayout.BearingWheelY;
-        return TryFindOn(_cardModel!.Root, screen, out Vector2 point) && point.y >= middle;
-    }
-
     private CardHit CardAt(Vector2 screen)
     {
         return TryFindOn(_cardModel!.Root, screen, out Vector2 point)
             ? CardLayout.Hit(point.x, point.y)
-            : new CardHit(CardSpot.Outside, -1);
+            : new CardHit(CardSpot.Outside);
     }
 
     private CalculatorHit ControlAt(Vector2 screen)
@@ -585,8 +542,48 @@ internal sealed class CalculatorItem : DeskItem
     /// <summary>
     /// The line of the clipboard's notes under this point, empty between lines, or null off the clipboard.
     /// </summary>
-    private string? NoteAt(Vector2 screen)
+    private string? NoteAt(Vector2 screen) => NoteAt(screen, out _, out _);
+
+    // A line under a map line on the clipboard shows that it can be clicked.
+    private void UnderlineNote(Vector2 screen)
     {
+        string? note = NoteAt(screen, out TMP_Text? text, out TMP_LineInfo line);
+        if (text == null || note == null || MapMeasurement.Read(note) == null)
+        {
+            HideUnderline();
+            return;
+        }
+
+        if (_underline == null)
+        {
+            Vector3 half = Vector3.one * 0.5f;
+            _underline = _shapes!.Box("Underline", text.transform, new Color(0.75f, 0.10f, 0.06f), -half, half);
+        }
+
+        // In the text's own units, whatever size the game draws its clipboard.
+        float height = line.ascender - line.descender;
+        float thickness = height * 0.09f;
+        float left = line.lineExtents.min.x;
+        float right = line.lineExtents.max.x;
+        _underline.transform.SetParent(text.transform, false);
+        _underline.transform.localRotation = Quaternion.identity;
+        _underline.transform.localPosition = new Vector3((left + right) / 2, line.descender, -thickness);
+        _underline.transform.localScale = new Vector3(right - left, thickness, thickness);
+        _underline.SetActive(true);
+    }
+
+    private void HideUnderline()
+    {
+        if (_underline != null)
+        {
+            _underline.SetActive(false);
+        }
+    }
+
+    private string? NoteAt(Vector2 screen, out TMP_Text? onText, out TMP_LineInfo onLine)
+    {
+        onText = null;
+        onLine = default;
         string? found = null;
         foreach (string tag in NoteTags)
         {
@@ -621,6 +618,8 @@ internal sealed class CalculatorItem : DeskItem
                 string written = words.ToString().Trim();
                 if (written.Length > 0)
                 {
+                    onText = text;
+                    onLine = info;
                     return written;
                 }
             }

@@ -8,12 +8,6 @@ namespace Ballistics.Core;
 /// </summary>
 public sealed class HandCard
 {
-    /// <summary>Range is set in hundredths of a kilometre, and bearing in tenths of a degree, on four wheels each.</summary>
-    public const int WheelCount = 4;
-
-    private const int HundredthsOfRange = 100;
-    private const int TenthsOfBearing = 10;
-
     public string? ShellId { get; private set; }
 
     public int? Charge { get; private set; }
@@ -32,7 +26,7 @@ public sealed class HandCard
 
     public double? Elevation { get; private set; }
 
-    /// <summary>Range and bearing as clicked on the map, before any wheel was turned. Null if typed by hand.</summary>
+    /// <summary>Range and bearing as clicked on the map, before any wind sum. Null if typed by hand.</summary>
     public Polar? Measured { get; private set; }
 
     /// <summary>The row's HEAD and CROSS, as the page prints them.</summary>
@@ -51,6 +45,11 @@ public sealed class HandCard
 
     /// <summary>The player's answer to the cross sum, in degrees.</summary>
     public double? CrossAnswer { get; private set; }
+
+    /// <summary>What the player typed for the new range and bearing. The card starts with the map's.</summary>
+    public double? NewRange { get; private set; }
+
+    public double? NewBearing { get; private set; }
 
     /// <summary>A card needs at least a shell and an elevation before it is worth printing.</summary>
     public bool CanPrint => ShellId != null && Elevation != null;
@@ -96,6 +95,8 @@ public sealed class HandCard
         CrossTimes = null;
         HeadAnswer = null;
         CrossAnswer = null;
+        NewRange = null;
+        NewBearing = null;
     }
 
     /// <summary>Takes what the wind wheel shows.</summary>
@@ -119,40 +120,18 @@ public sealed class HandCard
                 CrossAnswer = Math.Round(number, 2);
                 break;
             case SheetField.Range:
-                // As far as the four wheels reach.
-                RangeKilometres = Math.Round(Math.Min(number, 99.99), 2);
+                NewRange = RangeKilometres = Math.Round(number, 2);
                 Elevation = null;
                 break;
             case SheetField.Bearing:
-                BearingDegrees = Bearing.Normalize(Math.Round(number, 1));
+                NewBearing = BearingDegrees = Bearing.Normalize(Math.Round(number, 1));
                 Elevation = null;
+                break;
+            case SheetField.Elevation:
+                WriteElevation(number);
                 break;
         }
     }
-
-    /// <summary>Turns one of the range wheels, 0 being the tens of kilometres.</summary>
-    public void TurnRangeWheel(int wheel, int steps)
-    {
-        int hundredths = (int)Math.Round((RangeKilometres ?? 0) * HundredthsOfRange);
-        RangeKilometres = TurnWheel(hundredths, wheel, steps) / (double)HundredthsOfRange;
-        Elevation = null;
-    }
-
-    /// <summary>Turns one of the bearing wheels, 0 being the hundreds of degrees.</summary>
-    public void TurnBearingWheel(int wheel, int steps)
-    {
-        int tenths = (int)Math.Round((BearingDegrees ?? 0) * TenthsOfBearing);
-        // The hundreds wheel only has 0 to 3, so that it can't show a bearing that doesn't exist.
-        int turned = wheel == 0
-            ? ((((tenths / 1000) + steps) % 4 + 4) % 4 * 1000) + (tenths % 1000)
-            : TurnWheel(tenths, wheel, steps);
-        BearingDegrees = turned % (360 * TenthsOfBearing) / (double)TenthsOfBearing;
-    }
-
-    /// <summary>The digit a range wheel shows.</summary>
-    public int RangeWheel(int wheel) => WheelDigit((int)Math.Round((RangeKilometres ?? 0) * HundredthsOfRange), wheel);
-
-    public int BearingWheel(int wheel) => WheelDigit((int)Math.Round((BearingDegrees ?? 0) * TenthsOfBearing), wheel);
 
     public void WriteElevation(double elevationDegrees) => Elevation = Math.Round(elevationDegrees, 2);
 
@@ -173,6 +152,8 @@ public sealed class HandCard
         CrossTimes = null;
         HeadAnswer = null;
         CrossAnswer = null;
+        NewRange = null;
+        NewBearing = null;
     }
 
     /// <summary>What a report needs from this card, or null before it has an elevation.</summary>
@@ -205,18 +186,5 @@ public sealed class HandCard
     private static string Format(double? value, string format)
     {
         return value?.ToString(format, CultureInfo.InvariantCulture) ?? "";
-    }
-
-    private static int WheelDigit(int number, int wheel)
-    {
-        return CrankMachine.Digit(number, WheelCount - 1 - wheel);
-    }
-
-    private static int TurnWheel(int number, int wheel, int steps)
-    {
-        int place = (int)Math.Pow(10, WheelCount - 1 - wheel);
-        int digit = number / place % 10;
-        int turned = (((digit + steps) % 10) + 10) % 10;
-        return number + ((turned - digit) * place);
     }
 }

@@ -259,7 +259,7 @@ public class ShotReportTests
         HandCard card = new();
         card.Measure(new MapMeasurement(214, 7.4));
 
-        card.TurnRangeWheel(3, 5);
+        card.Write(SheetField.Range, Math.Round(card.RangeKilometres!.Value + 0.05, 2));
 
         Assert.Equal(new Polar(7.4, 214), card.Measured);
         Assert.Equal(7.45, card.RangeKilometres);

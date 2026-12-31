@@ -17,6 +17,7 @@ internal sealed class WindWheelItem : DeskItem
     private const float Radius = (float)WindWheelLayout.Radius;
 
     private static readonly Color Brass = new(0.56f, 0.43f, 0.20f);
+    private static readonly Color Lit = new(1.00f, 0.80f, 0.20f);
     private static readonly Color Face = new(0.80f, 0.75f, 0.63f);
     private static readonly Color Print = new(0.10f, 0.09f, 0.08f);
     private static readonly Color Dark = new(0.07f, 0.06f, 0.05f);
@@ -34,6 +35,8 @@ internal sealed class WindWheelItem : DeskItem
     private TextMeshPro? _cross;
     private TextMeshPro? _target;
     private TextMeshPro? _weather;
+    private TextMeshPro? _map;
+    private GameObject? _underCursor;
     private StudioEventEmitter? _clunk;
     private bool _isDragging;
 
@@ -82,11 +85,7 @@ internal sealed class WindWheelItem : DeskItem
         {
             case WheelSpot.Windows:
                 _card.TakeWind(WindShares.On(GameState.Conditions, BearingDegrees));
-                if (_clunk != null)
-                {
-                    _clunk.Play();
-                }
-
+                Tick();
                 break;
             case WheelSpot.Dial:
                 _isDragging = true;
@@ -115,8 +114,11 @@ internal sealed class WindWheelItem : DeskItem
         _needle = AddNeedle(shapes);
         _head = AddWindow(shapes, "HEAD TIMES", (float)WindWheelLayout.HeadWindowY);
         _cross = AddWindow(shapes, "CROSS TIMES", (float)WindWheelLayout.CrossWindowY);
-        _target = Label(shapes, Print, "", 0.0085f, new Vector3(0, -0.53f * Radius, -0.0075f));
-        _weather = Label(shapes, Print, "", 0.0064f, new Vector3(0, -0.63f * Radius, -0.0075f));
+        _target = Label(shapes, Print, "", 0.0085f, new Vector3(0, -0.49f * Radius, -0.0075f));
+        _map = Label(shapes, Red, "", 0.0072f, new Vector3(0, -0.58f * Radius, -0.0075f));
+        _weather = Label(shapes, Print, "", 0.0064f, new Vector3(0, -0.66f * Radius, -0.0075f));
+        Label(shapes, Print, "CLICK A WINDOW TO NOTE IT", 0.0055f, new Vector3(0, 0.49f * Radius, -0.0075f));
+        _underCursor = AddWindowFrames(shapes);
         _clunk = CalculatorItem.CopySound("FMOD move hit limit", pageSpace);
 
         // The nail it hangs on.
@@ -149,6 +151,7 @@ internal sealed class WindWheelItem : DeskItem
             Press(screen);
         }
 
+        double before = BearingDegrees;
         Mouse mouse = Mouse.current;
         float scrolled = mouse == null ? 0 : mouse.scroll.ReadValue().y;
         if (scrolled != 0 && _scrolls.Starts(Time.unscaledTime))
@@ -156,13 +159,27 @@ internal sealed class WindWheelItem : DeskItem
             BearingDegrees = Bearing.Normalize(Math.Round(BearingDegrees + (Math.Sign(scrolled) * 0.1), 1));
         }
 
+        if (BearingDegrees != before)
+        {
+            Tick();
+        }
+
         WheelSpot spot = SpotAt(screen, out _);
+        _underCursor!.SetActive(spot == WheelSpot.Windows);
         ShowPointer(spot switch
         {
             WheelSpot.Windows => Pointer.Hand,
             WheelSpot.Dial => Pointer.Drag,
             _ => Pointer.Normal,
         });
+    }
+
+    private void Tick()
+    {
+        if (_clunk != null)
+        {
+            _clunk.Play();
+        }
     }
 
     private WheelSpot SpotAt(Vector2 screen, out Vector2 point)
@@ -180,6 +197,11 @@ internal sealed class WindWheelItem : DeskItem
         Set(_head!, head.ToString("0.0", CultureInfo.InvariantCulture));
         Set(_cross!, Math.Abs(cross).ToString("0.0", CultureInfo.InvariantCulture) + side);
         Set(_target!, "TARGET " + BearingDegrees.ToString("0.0", CultureInfo.InvariantCulture));
+
+        // Beside the setting, so that a needle left in the wrong place shows.
+        Set(_map!, _card.Measured == null
+            ? ""
+            : "MAP SAYS " + _card.Measured.BearingDegrees.ToString("0.0", CultureInfo.InvariantCulture));
 
         bool isWindless = weather.WindMetresPerSecond == 0;
         Set(_weather!, isWindless
@@ -270,6 +292,22 @@ internal sealed class WindWheelItem : DeskItem
             -0.0042f);
         shapes.Rod("Hub", _dial!, Brass, new Vector3(0, 0, -0.005f), new Vector3(0, 0, -0.0062f), 0.01f);
         return needle;
+    }
+
+    // Gold round both windows while the cursor is on one.
+    private GameObject AddWindowFrames(Shapes shapes)
+    {
+        Transform frames = Shapes.Child("Under the cursor", _dial!);
+        const float half = (float)WindWheelLayout.WindowHalfWidth + 0.003f;
+        const float high = (float)WindWheelLayout.WindowHalfHeight + 0.003f;
+        foreach (double middle in new[] { WindWheelLayout.HeadWindowY, WindWheelLayout.CrossWindowY })
+        {
+            float y = (float)middle;
+            shapes.Box("Gold", frames, Lit, new Vector3(-half, y - high, -0.0064f), new Vector3(half, y + high, -0.003f));
+        }
+
+        frames.gameObject.SetActive(false);
+        return frames.gameObject;
     }
 
     private TextMeshPro AddWindow(Shapes shapes, string title, float y)

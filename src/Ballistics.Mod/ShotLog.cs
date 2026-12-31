@@ -18,7 +18,7 @@ internal static class ShotLog
 
     private sealed record Pending(
         TurretController Turret, Vector2 Gun, Round Round, double Elevation, double Bearing, Conditions Weather,
-        List<Polar> Targets);
+        List<(string Name, Polar Place)> Targets);
 
     /// <summary>The figures of the card printed last.</summary>
     public static CardFigures? LastCard { get; private set; }
@@ -26,7 +26,7 @@ internal static class ShotLog
     public static FiredShot? LastShot { get; private set; }
 
     /// <summary>Where the targets stood when the last shot was fired, from the gun.</summary>
-    public static IReadOnlyList<Polar> Targets { get; private set; } = [];
+    public static IReadOnlyList<(string Name, Polar Place)> Targets { get; private set; } = [];
 
     /// <summary>A new mission has none of the last one's cards or shots.</summary>
     public static void Clear()
@@ -132,9 +132,9 @@ internal static class ShotLog
         _pending = null;
     }
 
-    private static List<Polar> FindTargets(TurretController turret, Vector2 gun)
+    private static List<(string Name, Polar Place)> FindTargets(TurretController turret, Vector2 gun)
     {
-        List<Polar> targets = new();
+        List<(string Name, Polar Place)> targets = new();
         Il2CppSystem.Collections.Generic.Dictionary<string, EntityLocation> entities = ImpactTracker.EntityLocations;
         if (entities == null)
         {
@@ -150,7 +150,7 @@ internal static class ShotLog
                 continue;
             }
 
-            targets.Add(FromGun(turret, gun, location.LocalPosition));
+            targets.Add((pair.Key, FromGun(turret, gun, location.LocalPosition)));
         }
 
         return targets;

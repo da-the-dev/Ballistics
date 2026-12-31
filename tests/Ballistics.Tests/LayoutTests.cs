@@ -73,18 +73,8 @@ public class LayoutTests
     }
 
     [Fact]
-    public void Card_wheels_are_found_and_the_rest_is_card()
+    public void The_sheet_is_told_from_the_desk_around_it()
     {
-        for (int wheel = 0; wheel < HandCard.WheelCount; wheel++)
-        {
-            Assert.Equal(
-                new CardHit(CardSpot.RangeWheel, wheel),
-                CardLayout.Hit(CardLayout.RangeWheelX(wheel), CardLayout.RangeWheelY));
-            Assert.Equal(
-                new CardHit(CardSpot.BearingWheel, wheel),
-                CardLayout.Hit(CardLayout.BearingWheelX(wheel), CardLayout.BearingWheelY));
-        }
-
         Assert.Equal(CardSpot.Card, CardLayout.Hit(0, CardLayout.Y(112)).Spot);
         Assert.Equal(CardSpot.Outside, CardLayout.Hit(0.2, 0).Spot);
     }
@@ -94,10 +84,20 @@ public class LayoutTests
     [InlineData(SheetField.Range)]
     [InlineData(SheetField.Cross)]
     [InlineData(SheetField.Bearing)]
-    public void A_line_of_the_worksheet_is_found_beside_its_wheels(SheetField field)
+    [InlineData(SheetField.Elevation)]
+    public void A_box_is_found_from_anywhere_on_its_line(SheetField field)
     {
         CardHit hit = CardLayout.Hit(CardLayout.X(100), CardLayout.LineY(field));
 
-        Assert.Equal(new CardHit(CardSpot.Field, -1, field), hit);
+        Assert.Equal(new CardHit(CardSpot.Field, field), hit);
+    }
+
+    [Fact]
+    public void Boxes_stay_on_the_sheet()
+    {
+        foreach (SheetField field in CardLayout.Fields)
+        {
+            Assert.True(CardLayout.BoxLeftPixels(field) + CardLayout.BoxWidthPixels(field) < 740, field.ToString());
+        }
     }
 }

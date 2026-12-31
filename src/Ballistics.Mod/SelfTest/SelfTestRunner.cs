@@ -86,6 +86,9 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.5f, TypeOnTheSheet));
         _steps.Enqueue((2, () => Screenshot("worksheet-typing")));
         _steps.Enqueue((0.5f, FinishTyping));
+        _steps.Enqueue((0.5f, TypeTheRest));
+        _steps.Enqueue((1, () => Screenshot("worksheet-filled")));
+        _steps.Enqueue((0.1f, () => DesignNotes.Write(_log)));
         _steps.Enqueue((0.5f, WorkTheSum));
         _steps.Enqueue((2.5f, () => Screenshot("calculator")));
         _steps.Enqueue((0.5f, CheckPrintedCard));
@@ -308,7 +311,7 @@ internal sealed class SelfTestRunner
         Check($"The windows go on the card: {_card.HeadTimes} {_card.CrossTimes}", _card.HeadTimes == Math.Round(wind.Head, 1) && _card.CrossTimes == Math.Round(wind.Cross, 1));
     }
 
-    // Types the head answer, then leaves the range line open over its wheels for a screenshot.
+    // Types the head answer, then leaves the range box open for a screenshot.
     private void TypeOnTheSheet()
     {
         _card.TakeWind(new WindShares(0.9, 0.6));
@@ -317,13 +320,26 @@ internal sealed class SelfTestRunner
         TypeText("97");
         ClickSheet(CardLayout.X(100), CardLayout.LineY(SheetField.Range));
         Check($"The next click writes it down: {_card.HeadAnswer}", _card.HeadAnswer == 97);
-        TypeText("10.15");
+        TypeText("1015");
+        Check($"The figures fill the box from the right: '{_calculator.Entry.Cells}'", _calculator.Entry.Cells == "1015");
     }
 
     private void FinishTyping()
     {
         ClickSheet(0, CardLayout.Y(112));
-        Check($"A typed range goes on the wheels: {_card.RangeText}", _card.RangeText == "10.15 km" && _calculator.Entry.Field == SheetField.None);
+        Check($"A typed range is written: {_card.RangeText}", _card.NewRange == 10.15 && _calculator.Entry.Field == SheetField.None);
+    }
+
+    // Fills the other boxes, leaving the elevation to the machine.
+    private void TypeTheRest()
+    {
+        ClickSheet(0, CardLayout.LineY(SheetField.Cross));
+        TypeText("28");
+        _calculator.PressEnter();
+        ClickSheet(0, CardLayout.LineY(SheetField.Bearing));
+        TypeText("873");
+        _calculator.PressEnter();
+        Check($"Cross and bearing are written: {_card.CrossAnswer}, {_card.BearingText}", _card.CrossAnswer == 0.28 && _card.BearingText == "87.3");
     }
 
     private void TypeText(string text)
@@ -381,10 +397,6 @@ internal sealed class SelfTestRunner
 
         CrankMachine machine = _calculator.Machine;
         Check($"The machine reads {machine.Result} after {machine.Turns} turns", machine.Result == 175220 && machine.Turns == 15);
-        Vector2 wheel = _calculator.ScreenPointOnCard(CardLayout.RangeWheelX(3), CardLayout.RangeWheelY);
-        _calculator.Scroll(wheel, 1);
-        Check($"A card wheel turns: {_card.RangeText}", _card.RangeText == "10.16 km");
-        _calculator.Scroll(wheel, -1);
         Click(CalculatorControl.ResultWindow);
         Check($"The card has the elevation: {_card.ElevationText}", _card.ElevationText == "17.52");
         Check("The calculator is still held", _calculator.IsHeld);
