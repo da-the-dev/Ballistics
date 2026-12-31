@@ -50,6 +50,15 @@ internal sealed class SelfTestRunner
 
         // Each step waits for the seconds before it, so that animations can finish.
         _steps.Enqueue((0, Run));
+        // With this file there, only what the card drag is built from is listed, which takes a minute.
+        if (File.Exists(Path.Combine(MelonEnvironment.UserDataDirectory, "Ballistics", "surfaces")))
+        {
+            _steps.Enqueue((1, FillCardFromBook));
+            _steps.Enqueue((1, PrintACard));
+            _steps.Enqueue((3, () => SurfaceList.Write(_log, "in the test")));
+            return;
+        }
+
         _steps.Enqueue((1, PickUp));
         _steps.Enqueue((2, () => Check("The first time, the book is picked up closed", _notebook.IsHeld && !_notebook.IsOpen)));
         _steps.Enqueue((0.1f, () => Screenshot("closed")));
@@ -166,11 +175,19 @@ internal sealed class SelfTestRunner
         }
     }
 
+    // The game locks the pointer to its window. Whoever is at the Mac keeps it, as the test clicks in code.
+    public static void FreeTheMouse()
+    {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
     public void Update()
     {
         // Someone using the Mac takes the focus from the test's window, and the game then pauses itself, which stops
         // every animation. This is only ever a copy of the game.
         Application.runInBackground = true;
+        FreeTheMouse();
         Mute();
         if (Time.timeScale == 0)
         {
@@ -208,6 +225,12 @@ internal sealed class SelfTestRunner
         deskCamera.fieldOfView = 60;
         deskCamera.transform.position = new Vector3(-2.35f, 0.45f, -17.0f);
         deskCamera.transform.LookAt(new Vector3(-3.85f, -0.15f, -17.0f));
+    }
+
+    private void PrintACard()
+    {
+        _card.WriteElevation(17.52);
+        Check("A card is printed", CardPrinter.Print(_card) != null);
     }
 
     private void PickUp()

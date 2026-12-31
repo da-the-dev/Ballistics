@@ -136,8 +136,14 @@ public sealed class BallisticsMelon : MelonMod
         LoggerInstance.Msg($"{Info.Name} {Info.Version} started. Air effect: {GameState.AirEffect}.");
     }
 
-    public override void OnLateUpdate() =>
+    public override void OnLateUpdate()
+    {
+#if SELFTEST
+        // Again after the game has had its turn at the pointer.
+        SelfTest.SelfTestRunner.FreeTheMouse();
+#endif
         _handBook?.Place(_calculator != null && _calculator.IsHeld, _calculator?.View ?? DeskView.Machine);
+    }
 
     public override void OnUpdate()
     {
