@@ -28,6 +28,7 @@ internal sealed class HandBook
     private const float DeskFarMiddle = 0.75f;
     private const float ViewsPerSecond = 4;
     private const float Cover = 56;
+    private const float PaperWithoutClip = 0.9f;
     // How far out from the pages the book can be taken hold of, and how deep the strip at the head of the right page.
     private const double GrabMargin = 150 * CardLayout.Pixel;
     private const double HeadStrip = 140 * CardLayout.Pixel;
@@ -467,7 +468,9 @@ internal sealed class HandBook
         root.localScale = Vector3.one * (unit / notepad.lossyScale.x);
 
         // The same white paper as the clipboard's page beside it.
-        Material white = page.GetComponent<Renderer>().sharedMaterial;
+        // The top of its picture is left out: the shadow of the clip is painted there.
+        Material white = new(page.GetComponent<Renderer>().sharedMaterial) { name = "Ballistics paint" };
+        white.mainTextureScale = new Vector2(1, PaperWithoutClip);
         _sheet = new CardModel(root, shapes, white);
         float pageWidth = (float)(CardLayout.HalfWidth * 2);
         _sheet.Root.localPosition = new Vector3(-pageWidth, 0, 0);

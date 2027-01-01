@@ -11,7 +11,6 @@ namespace Ballistics.Mod;
 /// </summary>
 internal sealed class CardModel
 {
-    private static readonly Color Window = new(0.86f, 0.83f, 0.74f);
     private static readonly Color Print = new(0.10f, 0.09f, 0.08f);
     private static readonly Color Pencil = new(0.10f, 0.13f, 0.34f);
     private static readonly Color RedPencil = new(0.62f, 0.12f, 0.08f);
@@ -256,11 +255,10 @@ internal sealed class CardModel
         float right = left + (float)CardLayout.BoxWidthPixels(field);
         float y = (float)CardLayout.BoxLinePixels(field);
         GameObject typing = Shapes.Child("Typing", Root).gameObject;
-        _shapes.Box("Red", typing.transform, RedPencil, At(left - 7, y + 41, -0.00018f), At(right + 7, y - 41, 0));
+        Ring(typing.transform, RedPencil, left - 7, y - 41, right + 7, y + 41, 5);
         GameObject under = Shapes.Child("Under the cursor", Root).gameObject;
-        _shapes.Box("Gold", under.transform, Hover, At(left - 7, y + 41, -0.00016f), At(right + 7, y - 41, 0));
-        Fill(Faint, left - 3, y - 37, right + 3, y + 37, -0.0002f);
-        Fill(Window, left, y - 34, right, y + 34, -0.0003f);
+        Ring(under.transform, Hover, left - 7, y - 41, right + 7, y + 41, 5);
+        Ring(Root, Faint, left - 3, y - 37, right + 3, y + 37, 3);
 
         BoxShape shape = BoxShape.Of(field);
         TextMeshPro[] figures = new TextMeshPro[shape.Cells];
@@ -292,6 +290,16 @@ internal sealed class CardModel
         _shapes.Box("Top", bracket, RedPencil, At(12, (float)top + 9, -0.0008f), At(32, (float)top, -0.0004f));
         _shapes.Box("Foot", bracket, RedPencil, At(12, (float)bottom, -0.0008f), At(32, (float)bottom - 9, -0.0004f));
         return bracket.gameObject;
+    }
+
+    // Four strips round a box, so that the paper shows inside it.
+    private void Ring(Transform parent, Color colour, float left, float top, float right, float bottom, float thickness)
+    {
+        const float depth = -0.0003f;
+        _shapes.Box("Top", parent, colour, At(left, top + thickness, depth), At(right, top, 0));
+        _shapes.Box("Bottom", parent, colour, At(left, bottom, depth), At(right, bottom - thickness, 0));
+        _shapes.Box("Left", parent, colour, At(left, bottom, depth), At(left + thickness, top, 0));
+        _shapes.Box("Right", parent, colour, At(right - thickness, bottom, depth), At(right, top, 0));
     }
 
     private void Fill(Color colour, float left, float top, float right, float bottom, float depth)
