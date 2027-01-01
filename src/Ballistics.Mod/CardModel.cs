@@ -11,7 +11,6 @@ namespace Ballistics.Mod;
 /// </summary>
 internal sealed class CardModel
 {
-    private static readonly Color Paper = new(0.80f, 0.75f, 0.63f);
     private static readonly Color Window = new(0.86f, 0.83f, 0.74f);
     private static readonly Color Print = new(0.10f, 0.09f, 0.08f);
     private static readonly Color Pencil = new(0.10f, 0.13f, 0.34f);
@@ -61,7 +60,8 @@ internal sealed class CardModel
     private readonly Dictionary<SheetField, Box> _boxes = new();
     private readonly Dictionary<SheetStep, GameObject> _brackets = new();
 
-    public CardModel(Transform parent, Shapes shapes)
+    /// <param name="paper">What it is printed on.</param>
+    public CardModel(Transform parent, Shapes shapes, Material paper)
     {
         _shapes = shapes;
         _handwriting = Shapes.FindFont("HandWritingbd SDF");
@@ -70,7 +70,7 @@ internal sealed class CardModel
         shapes.Box(
             "Paper",
             Root,
-            shapes.Paper(Paper),
+            paper,
             new Vector3(-half, (float)CardLayout.Bottom, 0),
             new Vector3(half, (float)CardLayout.Top, 0.002f));
 

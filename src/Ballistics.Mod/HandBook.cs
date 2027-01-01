@@ -466,7 +466,9 @@ internal sealed class HandBook
         float unit = _pageHeight / (float)(CardLayout.Top - CardLayout.Bottom);
         root.localScale = Vector3.one * (unit / notepad.lossyScale.x);
 
-        _sheet = new CardModel(root, shapes);
+        // The same white paper as the clipboard's page beside it.
+        Material white = page.GetComponent<Renderer>().sharedMaterial;
+        _sheet = new CardModel(root, shapes, white);
         float pageWidth = (float)(CardLayout.HalfWidth * 2);
         _sheet.Root.localPosition = new Vector3(-pageWidth, 0, 0);
         float edge = Cover * (float)CardLayout.Pixel;
@@ -476,7 +478,7 @@ internal sealed class HandBook
         shapes.Box(
             "Right page backing",
             root,
-            shapes.Paper(new Color(0.80f, 0.75f, 0.63f)),
+            white,
             new Vector3(-half, (float)CardLayout.Bottom, 0.0022f),
             new Vector3(half, (float)CardLayout.Top, 0.004f));
         // Keeps the game's own tools from working the map through the left page.
