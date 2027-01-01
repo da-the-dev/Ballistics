@@ -28,6 +28,7 @@ internal sealed class CalculatorItem : DeskItem
     private const float AwayHeight = -0.135f;
     private const float HeldDistance = 0.44f;
     private const float ViewsPerSecond = 4;
+    private const float SecondsBetweenTicks = 0.06f;
     // With the book left on the map there is nothing to make room for, and the machine is held as it used to be: full
     // size, a little right of the middle.
     private const float AloneRight = 0.055f;
@@ -45,7 +46,7 @@ internal sealed class CalculatorItem : DeskItem
     private readonly float[] _wingGoals = new float[2];
     private CalculatorModel? _model;
     private StudioEventEmitter? _clunk;
-    private StudioEventEmitter? _roll;
+    private float _nextTick;
     private CrankSound? _squeak;
 #if SELFTEST
     /// <summary>The fastest the crank's sound has been told it turns.</summary>
@@ -149,7 +150,6 @@ internal sealed class CalculatorItem : DeskItem
     {
         _model = new CalculatorModel(pageSpace, shapes);
         _clunk = CopySound("FMOD move hit limit", pageSpace);
-        _roll = CopySound("FMOD SFX_Rolling_Counter_One_Shot", pageSpace);
         _squeak = CrankSound.Find(pageSpace);
         if (_squeak == null)
         {
@@ -459,7 +459,6 @@ internal sealed class CalculatorItem : DeskItem
 
         _wingGoals[wing] += 1;
         SetGoals(1);
-        Play(_roll);
     }
 
     private void WriteAndPrint()
@@ -605,16 +604,29 @@ internal sealed class CalculatorItem : DeskItem
             _model.SetLever(lever, _shownLevers[lever]);
         }
 
+        bool hasRolled = false;
         for (int place = 0; place < CrankMachine.ResultDigits; place++)
         {
-            _shownResult[place] = Mathf.MoveTowards(_shownResult[place], _resultGoal[place], DialDigitsPerSecond * seconds);
+            float before = _shownResult[place];
+            _shownResult[place] = Mathf.MoveTowards(before, _resultGoal[place], DialDigitsPerSecond * seconds);
+            hasRolled |= Mathf.Floor(before) != Mathf.Floor(_shownResult[place]);
             _model.SetResultDial(place, _shownResult[place]);
         }
 
         for (int place = 0; place < CrankMachine.TurnDigits; place++)
         {
-            _shownTurns[place] = Mathf.MoveTowards(_shownTurns[place], _turnsGoal[place], DialDigitsPerSecond * seconds);
+            float before = _shownTurns[place];
+            _shownTurns[place] = Mathf.MoveTowards(before, _turnsGoal[place], DialDigitsPerSecond * seconds);
+            hasRolled |= Mathf.Floor(before) != Mathf.Floor(_shownTurns[place]);
             _model.SetTurnDial(place, _shownTurns[place]);
+        }
+
+        // The wheels click past their figures like the gun's dials. Many pass at once, so the clicks are spaced out to
+        // sound like a train of gears and not one loud knock.
+        if (hasRolled && Time.unscaledTime >= _nextTick)
+        {
+            _nextTick = Time.unscaledTime + SecondsBetweenTicks;
+            Tick(_model.Root);
         }
 
         // While its key is held the carriage follows the cursor, and let go it slides into the nearest place.

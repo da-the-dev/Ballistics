@@ -23,7 +23,6 @@ public sealed class BallisticsMelon : MelonMod
     private NotebookItem? _notebook;
     private CalculatorItem? _calculator;
     private HandBook? _handBook;
-    private SoundList? _sounds;
     private GuideItem? _guide;
     private WindWheelItem? _wheel;
     private Station? _station;
@@ -171,9 +170,6 @@ public sealed class BallisticsMelon : MelonMod
                 _notebook!.Refresh();
             }
         }
-
-        _sounds ??= new SoundList(LoggerInstance);
-        _sounds.Update();
 
 #if SELFTEST
         _selfTest?.Update();
