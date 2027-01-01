@@ -17,6 +17,7 @@ internal sealed class CardModel
     private static readonly Color RedPencil = new(0.62f, 0.12f, 0.08f);
     private static readonly Color Faint = new(0.34f, 0.29f, 0.21f);
     private static readonly Color Hover = new(0.93f, 0.68f, 0.18f);
+    private static readonly Color OnRed = new(0.93f, 0.92f, 0.88f);
 
     /// <summary>One box to type in: a cell for each figure, and its two frames.</summary>
     private sealed class Box
@@ -244,7 +245,7 @@ internal sealed class CardModel
     {
         Rule(y - 40, 2);
         Fill(RedPencil, Left, y - 22, Left + 40, y + 22, -0.0003f);
-        TextMeshPro letter = _shapes.Label(mark, Root, Paper, mark, Size(34));
+        TextMeshPro letter = _shapes.Label(mark, Root, OnRed, mark, Size(34));
         letter.transform.localPosition = At(Left + 20, y, -0.0008f);
         Printed(words, 96, y, Heading);
     }
