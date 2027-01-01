@@ -130,7 +130,7 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.5f, ReleaseBook));
         _steps.Enqueue((0.1f, _guide.PickUp));
         _steps.Enqueue((2, () => Screenshot("guide-1")));
-        for (int sheet = 2; sheet <= 4; sheet++)
+        for (int sheet = 2; sheet <= 5; sheet++)
         {
             string name = $"guide-{sheet}";
             int expected = sheet;

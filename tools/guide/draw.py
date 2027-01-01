@@ -1,5 +1,5 @@
 """
-Draws the four sheets of the gunnery guide, and the sheet the story puts on the artillery computer's clipboard,
+Draws the five sheets of the gunnery guide, and the sheet the story puts on the artillery computer's clipboard,
 from scratch, in the style of the game's manuals.
 
     uv run --with pillow python tools/guide/draw.py src/Ballistics.Mod/Guide
@@ -179,7 +179,7 @@ def machine_step(sheet, y, levers, key_words, key_way, crank_words):
 # ---- Sheet 1: the whole job.
 a = Sheet()
 a.text(512, 80, "LAYING THE GUN BY HAND", typed(50), anchor="mm")
-a.header(190, 1, "Click the row in the book")
+a.header(190, 1, "Click a row in the firing tables")
 a.box(96, 240, 556, 520, IVORY, width=3, radius=6)
 a.text(116, 272, "HE   CHARGE 2", typed(26))
 a.text(116, 316, " KM    ELEV", typed(26))
@@ -201,18 +201,54 @@ a.card(672, 784, [("RANGE", "9.57 km"), ("BEARING", "90.0")])
 a.header(1070, 3, "Work the sum on the machine")
 a.text(512, 1140, "9.57 km is 0.57 past the 9 km row: your part", hand(36), anchor="mm")
 a.text(512, 1210, "25.74 + 0.57 × 5.49 = 28.87", typed(44), anchor="mm")
-a.text(512, 1300, "sheet 3 works it, step by step", hand(38), anchor="mm")
-a.text(512, 1360, "windy and far off? see sheet 4 first", hand(38), anchor="mm")
+a.text(512, 1300, "sheet 4 works it, step by step", hand(38), anchor="mm")
+a.text(512, 1360, "windy? use the wind wheel and sheet 5 first", hand(38), anchor="mm")
 a.header(1560, 4, "Print it and lay the gun")
 a.dials(100, 1630, "00288693", dim=2, cell=42, height=62)
 a.mouse(300, 1680, 52)
 a.arrow(450, 1662, 540, 1662)
 a.card(568, 1622, [("ELEVATION", "28.87"), ("BEARING", "90.0")], w=350, mark="ELEVATION")
-a.text(270, 1810, "click the result dials", hand(36), anchor="mm")
+a.text(512, 1810, "click the result dials, or type it on your sheet", hand(36), anchor="mm")
 a.footer("click the paper for sheet 2")
 a.save("guide-1")
 
-# ---- Sheet 2: the machine and what it shows.
+# ---- Sheet 2: the book in your hand.
+k = Sheet()
+k.text(512, 80, "YOUR BOOK", typed(54), anchor="mm")
+k.box(100, 170, 924, 660, DARK, radius=24)
+k.box(124, 192, 508, 638, IVORY, width=3, radius=6)
+k.box(516, 192, 900, 638, IVORY, width=3, radius=6)
+k.text(316, 238, "FIRE MISSION", typed(34), anchor="mm")
+for i, label in enumerate(("SHELL", "CHARGE", "ROW", "RANGE", "BEARING", "ELEVATION")):
+    k.text(150, 306 + i * 56, label, typed(26))
+    k.line([(330, 320 + i * 56), (482, 320 + i * 56)], width=2)
+k.text(708, 238, "NOTES", typed(34), anchor="mm")
+k.text(708, 320, "Bearing / Distance", hand(32), anchor="mm")
+k.text(708, 384, "90.0° / 9.57km", hand(38), anchor="mm")
+k.line([(600, 412), (816, 412)], fill=RED, width=4)
+k.text(316, 704, "left: your sum", hand(38), anchor="mm")
+k.text(708, 704, "right: your old clipboard", hand(38), anchor="mm")
+
+k.header(790, 1, "Open it")
+k.text(20, 870, "Caps Lock: the right page.", typed(34))
+k.text(20, 924, "Tab: both pages.", typed(34))
+
+k.header(1030, 2, "Write on it")
+k.text(20, 1110, "Click a box, type the figures, press Enter.", hand(38))
+k.text(20, 1162, "A red bracket marks what to do next.", hand(38))
+k.text(20, 1214, "A red line under a map line: click it.", hand(38))
+
+k.header(1290, 3, "At this desk")
+k.text(20, 1370, "Point at the book to bring it forward.", hand(38))
+k.text(20, 1422, "Point at the bottom of the screen for the machine.", hand(38))
+
+k.header(1520, 4, "Leave it on the map")
+k.text(20, 1600, "Drag it by its rim onto the map station.", hand(38))
+k.text(20, 1652, "Click the rim to take it back.", hand(38))
+k.footer("click the paper for sheet 3")
+k.save("guide-2")
+
+# ---- Sheet 3: the machine and what it shows.
 b = Sheet()
 b.text(512, 80, "THE ARITHMOMETER", typed(54), anchor="mm")
 b.box(130, 190, 800, 440, DARK, radius=60)
@@ -245,7 +281,7 @@ for words, x, y, tx, ty in (
 b.header(780, 1, "RESULT is your running total")
 b.text(20, 860, "Each turn of the crank adds the levers to it.", hand(38))
 b.text(20, 912, "The red dot is the decimal point for angles.", hand(38))
-b.text(20, 964, "Click the crank to add. Shift-click takes away.", hand(38))
+b.text(20, 964, "Click the crank or drag it round. Backwards takes away.", hand(36))
 
 b.header(1060, 2, "TURNS is what you multiplied by")
 b.text(20, 1140, "It counts your cranking. Read it with a point", hand(38))
@@ -270,10 +306,10 @@ b.text(420, 1952, "levers to 0", hand(36), anchor="mm")
 b.key(640, 1836)
 b.arrow(756, 1858, 696, 1858)
 b.text(700, 1920, "key to far left", hand(36), anchor="mm")
-b.footer("click the paper for sheet 3")
-b.save("guide-2")
+b.footer("click the paper for sheet 4")
+b.save("guide-3")
 
-# ---- Sheet 3: the sum between two rows.
+# ---- Sheet 4: the sum between two rows.
 c = Sheet()
 c.text(512, 80, "25.74 + 0.57 × 5.49", typed(54), anchor="mm")
 c.header(230, 1, "Add the row's elevation once")
@@ -294,10 +330,10 @@ c.crank(560, 1668, 46)
 c.turn(560, 1668, 74, 200, 500)
 c.text(780, 1668, "7 turns", typed(34), anchor="mm")
 windows(c, 1790, "0057", "00288693", "TURNS says 0.57, your part. The answer: 28.87")
-c.footer("click the paper for sheet 4")
-c.save("guide-3")
+c.footer("click the paper for sheet 5")
+c.save("guide-4")
 
-# ---- Sheet 4: the wind.
+# ---- Sheet 5: the wind.
 w = Sheet()
 w.text(512, 80, "THE WIND, ON THE MACHINE", typed(50), anchor="mm")
 w.text(512, 160, "Do this before the elevation. Two short sums.", hand(40), anchor="mm")
@@ -327,7 +363,7 @@ w.text(20, 1795, "Click a box, type the figures, press Enter.", hand(34))
 w.text(20, 1850, "The sheet then sets out your new range and bearing sums.", hand(34))
 w.text(20, 1905, "Then work the elevation from the new range.", hand(34))
 w.footer("click the paper to go back to sheet 1")
-w.save("guide-4")
+w.save("guide-5")
 
 # ---- The artillery computer's clipboard while the computer is under canvas. Big, to be read from where you stand.
 h = Sheet()
