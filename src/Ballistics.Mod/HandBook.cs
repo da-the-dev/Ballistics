@@ -92,6 +92,9 @@ internal sealed class HandBook
     // What the clipboard hangs from in the game. While the book lies on the map it is taken off it, so that looking
     // about doesn't carry the book along.
     private Transform? _home;
+    // The clipboard's own page, and the paper it had before it became half a book.
+    private Renderer? _page;
+    private Material? _pagePaper;
     private Vector3 _lyingScale;
     // From where the cursor took hold of it to its spine.
     private Vector3 _grip;
@@ -371,6 +374,11 @@ internal sealed class HandBook
         HoldForDesk(false);
         Restore();
         _entry.Cancel();
+        if (_page != null)
+        {
+            _page.sharedMaterial = _pagePaper;
+        }
+
         if (_board != null)
         {
             _board.enabled = true;
@@ -467,13 +475,17 @@ internal sealed class HandBook
         float unit = _pageHeight / (float)(CardLayout.Top - CardLayout.Bottom);
         root.localScale = Vector3.one * (unit / notepad.lossyScale.x);
 
-        // The same white paper as the clipboard's page beside it.
-        // The top of its picture is left out: the shadow of the clip is painted there.
-        Material white = new(page.GetComponent<Renderer>().sharedMaterial) { name = "Ballistics paint" };
+        // Both pages are the clipboard's page, so that they are the same colour. The top of its picture is left out:
+        // the shadow of the clip is painted there, and a book has none.
+        _page = page.GetComponent<Renderer>();
+        _pagePaper = _page.sharedMaterial;
+        Material white = new(_pagePaper) { name = "Ballistics paint" };
         white.mainTextureScale = new Vector2(1, PaperWithoutClip);
+        _page.sharedMaterial = white;
         _sheet = new CardModel(root, shapes, white);
         float pageWidth = (float)(CardLayout.HalfWidth * 2);
         _sheet.Root.localPosition = new Vector3(-pageWidth, 0, 0);
+        CopyPage(page, white, root, root.TransformVector(_sheet.Root.localPosition));
         float edge = Cover * (float)CardLayout.Pixel;
         float top = (float)CardLayout.Top + edge;
         float half = (float)CardLayout.HalfWidth;
@@ -508,6 +520,20 @@ internal sealed class HandBook
         }
 
         _log.Msg("The clipboard is now a book, with the fire mission on its left page.");
+    }
+
+    // A second leaf of the game's page, this far from the first, to write the fire mission on.
+    private static void CopyPage(MeshFilter page, Material paper, Transform book, Vector3 offset)
+    {
+        GameObject leaf = Shapes.Child("Left page", page.transform.parent).gameObject;
+        leaf.layer = page.gameObject.layer;
+        leaf.transform.localPosition = page.transform.localPosition;
+        leaf.transform.localRotation = page.transform.localRotation;
+        leaf.transform.localScale = page.transform.localScale;
+        leaf.transform.position += offset;
+        leaf.AddComponent<MeshFilter>().sharedMesh = page.sharedMesh;
+        leaf.AddComponent<MeshRenderer>().sharedMaterial = paper;
+        leaf.transform.SetParent(book, true);
     }
 
     private void HoldForDesk(bool isAtDesk)

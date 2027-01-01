@@ -71,7 +71,7 @@ internal sealed class CardModel
             "Paper",
             Root,
             paper,
-            new Vector3(-half, (float)CardLayout.Bottom, 0),
+            new Vector3(-half, (float)CardLayout.Bottom, 0.0005f),
             new Vector3(half, (float)CardLayout.Top, 0.002f));
 
         TextMeshPro title = shapes.Label("Title", Root, Print, "FIRE MISSION", Size(50));
