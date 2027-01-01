@@ -77,7 +77,7 @@ public sealed class BallisticsMelon : MelonMod
             description: "Long shots stay in the air about twice as long. Missions weren't timed for this.");
         _latitude = category.CreateEntry(
             "Latitude",
-            50.0,
+            40.0,
             display_name: "Battery latitude",
             description: "Degrees north. It changes how far the Earth's rotation pushes a shell.");
         GameState.UsedInRun = category.CreateEntry("UsedSinceRunStart", false, is_hidden: true);

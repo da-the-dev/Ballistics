@@ -193,7 +193,7 @@ them as Wind and drag strength, Realistic flight times and Battery latitude:
 |---|---|---|
 | `AirEffect` | 3 | How hard air and wind act on shells, from 1 to 5. 1 is a real 800 mm shell, which wind hardly moves. 5 is double the drag of 3 |
 | `RealFlightTime` | false | False keeps the game's flight time at each charge's maximum range. True is about twice as long at long range, and missions weren't timed for it |
-| `Latitude` | 50 | Degrees north, for Earth rotation |
+| `Latitude` | 40 | Degrees north, for Earth rotation |
 
 ## For developers
 
