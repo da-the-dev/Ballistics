@@ -2,6 +2,15 @@
 
 Notes for 1.10.2 and earlier are on the [releases page](https://github.com/da-the-dev/Ballistics/releases).
 
+## 1.11.1
+
+The gunnery guide has caught up with 1.11.0. There is nothing else new.
+
+- A new sheet explains your book: its two pages, how to write on it, and how to leave it on the map.
+- A new sheet shows how to add and multiply on the crank calculator. It replaces the worked elevation example and the
+  wind sheet.
+- The guide now mentions that you can drag the crank round.
+
 ## 1.11.0
 
 The clipboard is now a book, and working a shot by hand has been rebuilt around it.
