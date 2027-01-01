@@ -609,7 +609,7 @@ internal sealed class CalculatorItem : DeskItem
         {
             float before = _shownResult[place];
             _shownResult[place] = Mathf.MoveTowards(before, _resultGoal[place], DialDigitsPerSecond * seconds);
-            hasRolled |= Mathf.Floor(before) != Mathf.Floor(_shownResult[place]);
+            hasRolled |= before != _shownResult[place];
             _model.SetResultDial(place, _shownResult[place]);
         }
 
@@ -617,11 +617,11 @@ internal sealed class CalculatorItem : DeskItem
         {
             float before = _shownTurns[place];
             _shownTurns[place] = Mathf.MoveTowards(before, _turnsGoal[place], DialDigitsPerSecond * seconds);
-            hasRolled |= Mathf.Floor(before) != Mathf.Floor(_shownTurns[place]);
+            hasRolled |= before != _shownTurns[place];
             _model.SetTurnDial(place, _shownTurns[place]);
         }
 
-        // The wheels click past their figures like the gun's dials. Many pass at once, so the clicks are spaced out to
+        // The wheels click like the gun's dials from the moment they move until they stop. The clicks are spaced out to
         // sound like a train of gears and not one loud knock.
         if (hasRolled && Time.unscaledTime >= _nextTick)
         {
