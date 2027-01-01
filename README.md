@@ -7,7 +7,7 @@
 [![MelonLoader 0.7.3](https://img.shields.io/badge/MelonLoader-0.7.3-b8914e?style=flat-square)](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-4a5240?style=flat-square)](LICENSE)
 
-[Download](https://github.com/da-the-dev/Ballistics/releases/latest) · [Install](#install) · [How to play](#how-to-play) · [Settings](#settings) · [For developers](#for-developers)
+[Download](https://github.com/da-the-dev/Ballistics/releases/latest) · [Changelog](CHANGELOG.md) · [Install](#install) · [How to play](#how-to-play) · [Settings](#settings) · [For developers](#for-developers)
 
 </div>
 
@@ -20,6 +20,7 @@ firing tables and a crank calculator.
 
 - Shell types differ, so set the shell and charge dials before you press Calculate.
 - A gunnery desk beside the computer holds the firing tables, the crank calculator, a wind wheel and an illustrated guide.
+- The clipboard is now a book: your notes on the right page, and a fire mission sheet for hand working on the left.
 - Each mission has its own wind, which High Command gives in its first orders.
 - In the Uncontested Front skirmish, a gunnery report unit types out how far your shot missed and which part of your
   working caused it.
@@ -72,7 +73,7 @@ in a brass holder), a crank calculator, a gunnery guide and a wind wheel.
 | Pick it up | Click it |
 | Open it | Click it again. After the first time, it opens by itself when you pick it up |
 | Turn a page | Drag it sideways, or use the left and right arrow keys |
-| Copy to your clipboard | Click a line, or drag up or down over several. A pencil and a frame mark the lines you can copy |
+| Copy to your notes | Click a line, or drag up or down over several. A pencil and a frame mark the lines you can copy |
 | Jump to a shell or the notes | Click the tab |
 | Put it back | Click beside the book, or press Esc |
 
@@ -81,24 +82,30 @@ for the wind by hand. Every page is also written to
 `UserData/Ballistics/firing-tables.txt` in the game folder, for printing. Interpolating between two rows lands within
 0.25 km.
 
+### The book
+
+The game's clipboard is the right page of an open book, and works as it did. The left page is the fire mission. Caps
+Lock shows the right page, and Tab brings up the whole book. To leave it on the map station, drag it there by its rim.
+Click the rim to take it back.
+
 <details>
 <summary><b>Working a shot by hand</b></summary>
 
-The calculator comes with a fire mission sheet that sets out the sum in order, with a blank for each answer. It
-writes in what you look up, and you do the arithmetic. The guide shows how: click it to hold it up, click the paper for
-the next of its four sheets, and click beside it to put it down.
+The fire mission sheet sets out the sum in order, with a blank for each answer. The mod writes in what you look up,
+and you do the arithmetic. The gunnery guide shows how: click it to hold it up, click the paper for the next of its
+four sheets, and click beside it to put it down.
 
-To work there, stand to the right of the artillery computer and press E. The view then holds on the book, the
-calculator and the guide, as it does at the game's own consoles.
+To work there, stand to the right of the artillery computer and press E. The view then holds on the desk, as it does at
+the game's own consoles. Your book comes with you: point at it to bring it forward, and point at the bottom of the
+screen to bring up the calculator.
 
-1. Click a row in the book. The sheet gets the shell, the charge, that row's elevation, the gap to the next row, and
-   the row's HEAD and CROSS. Pick the row just below your range.
+1. Click a row in the firing tables. The sheet gets the shell, the charge, that row's elevation, the gap to the next
+   row, and the row's HEAD and CROSS. Pick the row just below your range.
 2. On a windy day, click the wind wheel to pick it up. Drag its needle to your target's bearing (scroll to trim it by
    0.1) and click its windows. The sheet gets the two numbers to multiply HEAD and CROSS by.
-3. Click the calculator to pick it up. The sheet comes up beside it. A red bracket in its margin marks what to do
-   next.
-4. Click a measurement such as `99.5° / 11.03km` on your clipboard, or drag it onto the sheet, for the range and
-   bearing. A new measurement clears the wind numbers, so click it before the wheel.
+3. Click a measurement such as `99.5° / 11.03km` on the book's right page for the range and bearing. A new measurement
+   clears the wind numbers, so click it before the wheel.
+4. Click the calculator to pick it up. A red bracket in the sheet's margin marks what to do next.
 5. Work lines 1 to 4: the metres and degrees the wind is worth, then your new range and bearing. Click a box, type the
    number and press Enter. The point is already printed, so type only the figures, and they fill the box from the
    right: `906` is 9.06 km, `28` in the cross box is 0.28 degrees. Typing the point works too.
@@ -109,7 +116,7 @@ calculator and the guide, as it does at the game's own consoles.
 | To | Do this |
 |---|---|
 | Set a lever | Click a number beside it, drag up or down, or scroll. The brass pointer is level with its number |
-| Turn the crank | Click it. Shift-click turns it back, which subtracts. A scroll step turns it either way |
+| Turn the crank | Click it, or drag it round. Shift-click or drag backwards to subtract. A scroll step turns it either way |
 | Shift the carriage | Drag the red key left or right. A click moves it one place. The turn counter's lit number, under the brass arrow, is what the next turn counts for |
 | Clear the result or the turn counter | Click the wing nut at that end |
 | Put it back | Click beside the machine, or press Esc |

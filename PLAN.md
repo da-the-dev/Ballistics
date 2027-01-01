@@ -85,12 +85,16 @@ a book on the gunnery desk, also written to a text file for printing.
 
 ### 4. Working by hand
 
-A crank calculator and a fire mission worksheet (`HandCard`, `WorksheetText`). The book writes a table row on it, the
-clipboard gives range and bearing, and a wind wheel gives what to multiply HEAD and CROSS by. The player does every sum
-and types the answers, the machine finds the elevation between rows, and the game's printer turns it into a card of its
-own. Nothing checks the answers. The mock-ups are in `../design/worksheet`. The design was agreed on a Blender model (`../design/calculator-review.blend`). A gunnery
+A crank calculator and a fire mission worksheet (`HandCard`, `WorksheetText`). The firing tables write a row on it, a
+map measurement in the notes gives range and bearing, and a wind wheel gives what to multiply HEAD and CROSS by. The
+player does every sum and types the answers, the machine finds the elevation between rows, and the game's printer turns
+it into a card of its own. Nothing checks the answers.
+
+The game's clipboard is the right page of a hand book (`HandBook`), with the worksheet on the left. The clipboard's own
+object and animations stay, so notes and printed cards work as before. At the desk the book and the calculator don't
+both fit, so the cursor picks which one is forward (`DeskFocus`). The book can also lie on the map station. The mock-ups are in `../design/worksheet`. The design was agreed on a Blender model (`../design/calculator-review.blend`). A gunnery
 guide drawn in the manuals' style explains it.
-The crank is clicked, with Shift to turn back: drawing circles with the mouse was tried and dropped. A fixed arrow
+The crank is dragged round or clicked, with Shift to turn back. A fixed arrow
 shows which window of the turn counter the next turn counts in. All three are on a desk of their own, with a station like the game's
 consoles that holds the view on it.
 

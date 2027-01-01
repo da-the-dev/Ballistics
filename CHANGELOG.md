@@ -1,0 +1,31 @@
+# Changelog
+
+Notes for 1.10.2 and earlier are on the [releases page](https://github.com/da-the-dev/Ballistics/releases).
+
+## 1.11.0
+
+The clipboard is now a book, and working a shot by hand has been rebuilt around it.
+
+### The book
+
+- The game's clipboard is now the right page of an open book. Your notes, markers and printed cards work as before.
+- The left page is the fire mission. Caps Lock shows the right page as before, and Tab brings up the whole book.
+- You can put the book down on the map station. Drag it there by its rim, and click the rim to take it back.
+
+### Working by hand
+
+- The fire mission sheet now sets out each sum with the looked-up numbers filled in. You type the answers, and a red
+  bracket marks what to do next. Nothing checks them for you.
+- Click a map measurement on the right page to get your range and bearing. A red line under it shows it can be clicked.
+- New: a wind wheel on the gunnery desk. Point its needle at your target and it gives you the two numbers to multiply
+  the book's wind columns by.
+- At the desk, point at the book to bring it forward. Point at the bottom of the screen to bring up the crank
+  calculator.
+- You can now drag the crank round as well as click it. It squeaks, and the counter wheels click as they turn.
+
+### Other changes
+
+- The gunnery report now names the target it judged your shot against.
+- The default battery latitude is now 40° north (Spain), down from 50°. If you have played an earlier version, your
+  saved setting stays at 50. To change it, edit `Latitude` in `UserData/MelonPreferences.cfg` or use ModLoader.
+- The gunnery guide's sheets show the new steps.
