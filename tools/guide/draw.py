@@ -1,5 +1,5 @@
 """
-Draws the five sheets of the gunnery guide, and the sheet the story puts on the artillery computer's clipboard,
+Draws the four sheets of the gunnery guide, and the sheet the story puts on the artillery computer's clipboard,
 from scratch, in the style of the game's manuals.
 
     uv run --with pillow python tools/guide/draw.py src/Ballistics.Mod/Guide
@@ -201,8 +201,8 @@ a.card(672, 784, [("RANGE", "9.57 km"), ("BEARING", "90.0")])
 a.header(1070, 3, "Work the sum on the machine")
 a.text(512, 1140, "9.57 km is 0.57 past the 9 km row: your part", hand(36), anchor="mm")
 a.text(512, 1210, "25.74 + 0.57 × 5.49 = 28.87", typed(44), anchor="mm")
-a.text(512, 1300, "sheet 4 works it, step by step", hand(38), anchor="mm")
-a.text(512, 1360, "windy? use the wind wheel and sheet 5 first", hand(38), anchor="mm")
+a.text(512, 1300, "sheet 4 shows how to add and multiply", hand(38), anchor="mm")
+a.text(512, 1360, "windy? set the wind wheel first", hand(38), anchor="mm")
 a.header(1560, 4, "Print it and lay the gun")
 a.dials(100, 1630, "00288693", dim=2, cell=42, height=62)
 a.mouse(300, 1680, 52)
@@ -309,61 +309,34 @@ b.text(700, 1920, "key to far left", hand(36), anchor="mm")
 b.footer("click the paper for sheet 4")
 b.save("guide-3")
 
-# ---- Sheet 4: the sum between two rows.
+# ---- Sheet 4: the two sums the fire mission asks for.
 c = Sheet()
-c.text(512, 80, "25.74 + 0.57 × 5.49", typed(54), anchor="mm")
-c.header(230, 1, "Add the row's elevation once")
-machine_step(c, 300, [2, 5, 7, 4], "2 right", 1, "turn once")
-windows(c, 540, "0100", "00257400", "TURNS says 1.00: you added it once")
-c.header(770, 2, "Clear TURNS, so it counts only your part")
-c.wing(130, 850, 1.1)
-c.mouse(150, 850, 36)
-c.text(230, 860, "click the left wing nut", hand(38))
-c.header(1040, 3, "Set the gap, 5.49. Add the tenths: 5")
-machine_step(c, 1110, [0, 5, 4, 9], "1 back", -1, "5 turns")
-windows(c, 1350, "0050", "00284850")
-c.header(1550, 4, "Add the hundredths: 7")
-c.key(150, 1628)
-c.arrow(330, 1650, 226, 1650)
-c.text(230, 1712, "1 back", typed(30), anchor="mm")
-c.crank(560, 1668, 46)
-c.turn(560, 1668, 74, 200, 500)
-c.text(780, 1668, "7 turns", typed(34), anchor="mm")
-windows(c, 1790, "0057", "00288693", "TURNS says 0.57, your part. The answer: 28.87")
-c.footer("click the paper for sheet 5")
+c.text(512, 80, "ADD AND MULTIPLY", typed(54), anchor="mm")
+c.text(512, 156, "Your fire mission sheet says which sum to do.", hand(40), anchor="mm")
+
+c.header(240, 1, "Add: 25.74 + 1.28")
+c.text(20, 320, "Key two right, so one turn counts as 1.", hand(38))
+c.text(20, 372, "Set 2574, turn once. Set 0128, turn once.", typed(32))
+windows(c, 420, "0200", "00270200", "RESULT says 27.02")
+c.text(512, 578, "to take away, turn that one backwards", hand(36), anchor="mm")
+
+c.header(660, 2, "Multiply: 210 × 0.6")
+c.text(20, 740, "Click both wing nuts first.", hand(38))
+machine_step(c, 800, [0, 2, 1, 0], "1 right", 1, "6 turns")
+windows(c, 1040, "0060", "00012600", "whole metres: skip the grey dials. 126")
+
+c.header(1245, 3, "Multiply: 0.33 × 0.9")
+c.text(20, 1322, "Nuts again. Set 0033, key one right, 9 turns.", typed(32))
+windows(c, 1370, "0090", "00002970", "degrees: read at the red dot. 0.297, so 0.3")
+
+c.header(1560, 4, "Two figures: 5.49 × 0.57")
+c.text(20, 1638, "Set 0549, key one right, 5 turns.", typed(32))
+c.text(20, 1688, "Key one back, 7 turns.", typed(32))
+windows(c, 1728, "0057", "00031293", "the red dot reads 3.1293")
+c.text(512, 1895, "to add it to a number: add the number first,", hand(36), anchor="mm")
+c.text(512, 1940, "then clear TURNS only", hand(36), anchor="mm")
+c.footer("click the paper to go back to sheet 1")
 c.save("guide-4")
-
-# ---- Sheet 5: the wind.
-w = Sheet()
-w.text(512, 80, "THE WIND, ON THE MACHINE", typed(50), anchor="mm")
-w.text(512, 160, "Do this before the elevation. Two short sums.", hand(40), anchor="mm")
-w.text(512, 240, "example: HE at 19 km, wind at 45 degrees", typed(30), anchor="mm")
-w.text(512, 290, "book: HEAD 210, CROSS 0.33", typed(30), anchor="mm")
-w.text(512, 350, "wind wheel: needle on the target, click its windows", hand(36), anchor="mm")
-w.text(512, 400, "they say: HEAD times 0.6, CROSS times 0.6", typed(30), anchor="mm")
-
-w.header(520, 1, "Range: 210 × 0.6")
-w.levers(70, 600, [0, 2, 1, 0], pitch=56, step=19, red=1)
-w.text(470, 660, "key 1 right", typed(30), anchor="mm")
-w.crank(680, 674, 52)
-w.turn(680, 674, 84, 200, 500)
-w.text(880, 682, "6 turns", typed(34), anchor="mm")
-windows(w, 850, "0060", "00012600", "drop the last two digits: 126 m")
-
-w.header(1100, 2, "Bearing: 0.33 × 0.6")
-w.text(20, 1180, "Click both wing nuts first. Key stays 1 right.", hand(38))
-w.levers(70, 1240, [0, 0, 3, 3], pitch=56, step=19, red=1)
-w.crank(680, 1314, 52)
-w.turn(680, 1314, 84, 200, 500)
-w.text(880, 1322, "6 turns", typed(34), anchor="mm")
-windows(w, 1490, "0060", "00001980", "the red dot reads 0.1980: 0.2 degrees")
-
-w.header(1720, 3, "Type the answers on the fire mission sheet")
-w.text(20, 1795, "Click a box, type the figures, press Enter.", hand(34))
-w.text(20, 1850, "The sheet then sets out your new range and bearing sums.", hand(34))
-w.text(20, 1905, "Then work the elevation from the new range.", hand(34))
-w.footer("click the paper to go back to sheet 1")
-w.save("guide-5")
 
 # ---- The artillery computer's clipboard while the computer is under canvas. Big, to be read from where you stand.
 h = Sheet()

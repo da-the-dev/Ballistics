@@ -93,7 +93,7 @@ Click the rim to take it back.
 
 The fire mission sheet sets out the sum in order, with a blank for each answer. The mod writes in what you look up,
 and you do the arithmetic. The gunnery guide shows how: click it to hold it up, click the paper for the next of its
-five sheets, and click beside it to put it down.
+four sheets, and click beside it to put it down.
 
 To work there, stand to the right of the artillery computer and press E. The view then holds on the desk, as it does at
 the game's own consoles. Your book comes with you: point at it to bring it forward, and point at the bottom of the
