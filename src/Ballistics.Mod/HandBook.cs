@@ -514,6 +514,7 @@ internal sealed class HandBook
         _drop = CalculatorItem.CopySound("SFX_release", root);
 
         UnityEngine.Object.Destroy(template);
+        LightAs(_page, root);
         if (_board != null)
         {
             _board.enabled = false;
@@ -534,6 +535,26 @@ internal sealed class HandBook
         leaf.AddComponent<MeshFilter>().sharedMesh = page.sharedMesh;
         leaf.AddComponent<MeshRenderer>().sharedMaterial = paper;
         leaf.transform.SetParent(book, true);
+    }
+
+    // The game chooses which lights reach which surface. A new mesh is reached by others than the clipboard's page,
+    // and comes out another colour.
+    private static void LightAs(Renderer page, Transform book)
+    {
+        foreach (MeshRenderer renderer in book.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            // The lettering keeps its own, and so does the cover, whose colour is right as it is.
+            if (renderer.GetComponent<TMP_Text>() != null || renderer.name == "Cover")
+            {
+                continue;
+            }
+
+            renderer.renderingLayerMask = page.renderingLayerMask;
+            renderer.lightProbeUsage = page.lightProbeUsage;
+            renderer.reflectionProbeUsage = page.reflectionProbeUsage;
+            renderer.probeAnchor = page.probeAnchor;
+            renderer.receiveShadows = page.receiveShadows;
+        }
     }
 
     private void HoldForDesk(bool isAtDesk)
