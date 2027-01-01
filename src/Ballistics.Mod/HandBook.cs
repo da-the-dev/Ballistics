@@ -101,10 +101,14 @@ internal sealed class HandBook
     private StudioEventEmitter? _grab;
     private StudioEventEmitter? _drop;
     // Where the fire mission's page was last drawn: its middle and one unit across and up, seen from the eye, or in
-    // the world when it lies on the map. Between frames the game has the clipboard somewhere else, so clicks go by this.
+    // the world when it lies on the map. Clicks go by this, whatever the game has done to the clipboard since.
     private (Vector3 Middle, Vector3 Across, Vector3 Up)? _drawn;
     private bool _isDrawnInWorld;
     private float _nextBuild;
+    // The game's own, which puts the clipboard's holder back every frame. It is off while the book is up, or cards are
+    // dragged against one place and the book is drawn in another.
+    private ClipboardAspectRatioOffsetFader? _fader;
+    private CardDrag? _cards;
 
     public HandBook(MelonLogger.Instance log, HandCard card)
     {
@@ -152,6 +156,10 @@ internal sealed class HandBook
         }
 
         Vector2? cursor = ReadCursor(out bool isClick, out bool isPressed);
+#if SELFTEST
+        isPressed |= TestIsCarrying;
+#endif
+        _cards!.Update(isPressed);
         HandleMouse(cursor, isClick, isPressed);
         HandleTyping();
         SheetField hovered = cursor == null ? SheetField.None : SheetAt(cursor.Value).Field;
@@ -373,6 +381,12 @@ internal sealed class HandBook
 
         HoldForDesk(false);
         Restore();
+        _cards?.Remove();
+        if (_fader != null)
+        {
+            _fader.enabled = true;
+        }
+
         _entry.Cancel();
         if (_page != null)
         {
@@ -410,6 +424,20 @@ internal sealed class HandBook
     }
 
     public void PickBackUp() => _spot = null;
+
+    /// <summary>Where something in the world is on the pages, in the fire mission page's units.</summary>
+    public Vector3 WorldPoint(float x, float y) => _sheet!.Root.TransformPoint(new Vector3(x, y, 0));
+
+    public bool TestIsCarrying { get; set; }
+
+    public bool IsCardAt(Vector2 screen) => _cards!.IsCardAt(screen);
+
+    public Vector3 PagePoint(Vector3 world) => _sheet!.Root.InverseTransformPoint(world);
+
+    /// <summary>How far the page is from where it was last drawn, in metres.</summary>
+    public float DrawnGap() => TryDrawn(out Vector3 middle, out _, out _)
+        ? Vector3.Distance(middle, _sheet!.Root.position)
+        : float.MaxValue;
 #endif
 
     private void Build()
@@ -461,6 +489,15 @@ internal sealed class HandBook
         _position = _mount.localPosition;
         _rotation = _mount.localRotation;
         _scale = _mount.localScale;
+        _fader = controller.GetComponent<ClipboardAspectRatioOffsetFader>();
+        if (_fader == null)
+        {
+            GameProps.Note("the clipboard's fader");
+        }
+        else
+        {
+            _fader.enabled = false;
+        }
 
         // The paper lies in its own x and z.
         Vector3 size = page.sharedMesh.bounds.size;
@@ -510,6 +547,7 @@ internal sealed class HandBook
         BoxCollider cover = _book.AddComponent<BoxCollider>();
         cover.center = new Vector3(-half, 0, 0.007f);
         cover.size = new Vector3((pageWidth + edge) * 2, top * 2, 0.002f);
+        _cards = new CardDrag(notepad, root.TransformVector(_sheet.Root.localPosition));
         _grab = CalculatorItem.CopySound("SFX_grab", root);
         _drop = CalculatorItem.CopySound("SFX_release", root);
 
@@ -650,7 +688,8 @@ internal sealed class HandBook
             return;
         }
 
-        if (!isClick)
+        // A card takes the click, whatever is under it.
+        if (!isClick || _cards!.IsCardAt(cursor.Value))
         {
             return;
         }

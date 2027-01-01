@@ -165,6 +165,7 @@ internal sealed class SelfTestRunner
         _steps.Enqueue((0.1f, CheckTheCanStandsOnTheDesk));
         new StoryChecks(_director, _station, _log, Check, Screenshot).Enqueue(_steps);
         new ReportChecks(report, _card, _notebook, _log, Check, Screenshot).Enqueue(_steps);
+        new CardChecks(_book, _card, Check, Screenshot, isHeld => HoldBook(isHeld, isHeld)).Enqueue(_steps);
         _steps.Enqueue((1, () => _log.Msg($"SELFTEST finished with {_failures} failures.")));
         _steps.Enqueue((1, Application.Quit));
     }

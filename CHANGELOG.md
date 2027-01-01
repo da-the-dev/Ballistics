@@ -2,6 +2,14 @@
 
 Notes for 1.10.2 and earlier are on the [releases page](https://github.com/da-the-dev/Ballistics/releases).
 
+## Unreleased
+
+Printed cards can now be dragged properly over your book.
+
+- A card stays under your cursor, on either page, whether you're holding the book or it lies on the map.
+- You can leave a card on the left page.
+- Clicking a card takes the card, and no longer the book under it as well.
+
 ## 1.11.1
 
 The gunnery guide has caught up with 1.11.0. There is nothing else new.
