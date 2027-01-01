@@ -2,7 +2,7 @@
 
 Notes for 1.10.2 and earlier are on the [releases page](https://github.com/da-the-dev/Ballistics/releases).
 
-## Unreleased
+## 1.11.2
 
 Printed cards can now be dragged properly over your book.
 
